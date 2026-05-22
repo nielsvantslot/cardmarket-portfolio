@@ -8,6 +8,14 @@ import {
 
 import { searchService } from '@/lib/services/searchService';
 
+import {
+  FEATURED_CARD_IDS_FETCH_ERROR,
+  loadPersistedFeaturedCardIds,
+  mergeUniqueIds,
+  persistFeaturedCardIds,
+  takeUniqueIds,
+} from './featuredCardsPersistence';
+
 interface UseFeaturedCardsOptions {
   totalCount: number;
   visibleCount: number;
@@ -18,75 +26,6 @@ interface UseFeaturedCardsResult {
   cardIds: string[];
   isLoading: boolean;
   error: string | null;
-}
-
-interface PersistedFeaturedCardIds {
-  ids: string[];
-  savedAt: number;
-}
-
-const FEATURED_CARD_IDS_SESSION_STORAGE_KEY = 'featured-card-ids:v1';
-const FEATURED_CARD_IDS_SESSION_TTL_MS = 6 * 60 * 60 * 1000;
-
-function takeUniqueIds(ids: string[], limit: number): string[] {
-  const seen = new Set<string>();
-  const unique: string[] = [];
-
-  for (const id of ids) {
-    if (!id || seen.has(id)) continue;
-    seen.add(id);
-    unique.push(id);
-    if (unique.length >= limit) {
-      return unique;
-    }
-  }
-
-  return unique;
-}
-
-function mergeUniqueIds(existingIds: string[], incomingIds: string[], limit: number): string[] {
-  return takeUniqueIds([...existingIds, ...incomingIds], limit);
-}
-
-function loadPersistedCardIds(): PersistedFeaturedCardIds | null {
-  if (typeof window === 'undefined') return null;
-
-  try {
-    const raw = window.sessionStorage.getItem(FEATURED_CARD_IDS_SESSION_STORAGE_KEY);
-    if (!raw) return null;
-
-    const parsed = JSON.parse(raw) as Partial<PersistedFeaturedCardIds>;
-    if (!Array.isArray(parsed.ids) || typeof parsed.savedAt !== 'number') {
-      return null;
-    }
-
-    const isExpired = Date.now() - parsed.savedAt > FEATURED_CARD_IDS_SESSION_TTL_MS;
-    if (isExpired) {
-      window.sessionStorage.removeItem(FEATURED_CARD_IDS_SESSION_STORAGE_KEY);
-      return null;
-    }
-
-    return {
-      ids: parsed.ids,
-      savedAt: parsed.savedAt,
-    };
-  } catch {
-    return null;
-  }
-}
-
-function persistCardIds(ids: string[]) {
-  if (typeof window === 'undefined') return;
-
-  try {
-    const payload: PersistedFeaturedCardIds = {
-      ids,
-      savedAt: Date.now(),
-    };
-    window.sessionStorage.setItem(FEATURED_CARD_IDS_SESSION_STORAGE_KEY, JSON.stringify(payload));
-  } catch {
-    // Storage failures should not block rendering featured cards.
-  }
 }
 
 export function useFeaturedCards({
@@ -103,6 +42,7 @@ export function useFeaturedCards({
   useEffect(() => {
     if (!enabled) {
       setIsLoading(false);
+      setError(null);
       return;
     }
 
@@ -111,10 +51,10 @@ export function useFeaturedCards({
 
     if (!hasHydratedFromStorageRef.current) {
       hasHydratedFromStorageRef.current = true;
-      const persisted = loadPersistedCardIds();
+      const persistedIds = loadPersistedFeaturedCardIds();
 
-      if (persisted && persisted.ids.length > 0) {
-        currentIds = takeUniqueIds(persisted.ids, totalCount);
+      if (persistedIds.length > 0) {
+        currentIds = takeUniqueIds(persistedIds, totalCount);
         setCardIds(currentIds);
       }
     }
@@ -126,10 +66,6 @@ export function useFeaturedCards({
 
     const existingIds = currentIds;
     const missingCount = Math.max(0, neededCount - existingIds.length);
-    if (missingCount === 0) {
-      setIsLoading(false);
-      return;
-    }
 
     let active = true;
     const requestId = ++latestRequestIdRef.current;
@@ -150,11 +86,11 @@ export function useFeaturedCards({
 
         const mergedIds = mergeUniqueIds(existingIds, newUniqueIds, totalCount);
         setCardIds(mergedIds);
-        persistCardIds(mergedIds);
+        persistFeaturedCardIds(mergedIds);
       })
       .catch((err: unknown) => {
         if (!active || requestId !== latestRequestIdRef.current) return;
-        const message = err instanceof Error ? err.message : "Failed to fetch featured card IDs";
+        const message = err instanceof Error ? err.message : FEATURED_CARD_IDS_FETCH_ERROR;
         setError(message);
       })
       .finally(() => {
