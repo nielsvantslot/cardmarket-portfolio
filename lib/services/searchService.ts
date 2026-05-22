@@ -6,10 +6,15 @@ import type {
 import { requestJson } from './httpClient';
 
 export type SearchSet = Pick<SetBrief, "id" | "name" | "cardCount" | "logo" | "symbol" | "releaseDate">;
+export interface FeaturedCardIdsOptions {
+  excludeIds?: string[];
+  signal?: AbortSignal;
+}
 
 export interface SearchService {
   getSets(query?: string): Promise<{ sets: SearchSet[] }>;
   getCardsBySetId(setId: string): Promise<{ cards: NormalizedCard[] }>;
+  getFeaturedCardIds(count: number, options?: FeaturedCardIdsOptions): Promise<string[]>;
   searchCards(query: string, signal?: AbortSignal): Promise<NormalizedCard[]>;
 }
 
@@ -25,6 +30,21 @@ export const searchService: SearchService = {
 
   async getCardsBySetId(setId: string) {
     return requestJson<{ cards: NormalizedCard[] }>(`/api/search?setId=${encodeURIComponent(setId)}`);
+  },
+
+  async getFeaturedCardIds(count: number, options?: FeaturedCardIdsOptions) {
+    const params = new URLSearchParams({ count: String(count) });
+    const uniqueExcludeIds = Array.from(new Set(options?.excludeIds ?? []));
+    for (const id of uniqueExcludeIds) {
+      params.append("exclude", id);
+    }
+
+    const res = await fetch(`/api/search/featured?${params.toString()}`, { signal: options?.signal });
+    if (!res.ok) {
+      throw new Error("Failed to fetch featured card IDs");
+    }
+    const data = (await res.json()) as { cardIds?: string[] };
+    return data.cardIds ?? [];
   },
 
   async searchCards(query: string, signal?: AbortSignal) {

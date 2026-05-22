@@ -26,13 +26,28 @@ export function useVisibleCount({
   resetKey,
 }: UseVisibleCountOptions): UseVisibleCountResult {
   const [visibleCount, setVisibleCount] = useState(initialCount);
+  const [hasUserScrolled, setHasUserScrolled] = useState(false);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setVisibleCount(initialCount);
+    setHasUserScrolled(false);
   }, [initialCount, resetKey]);
 
   const hasMoreToShow = visibleCount < totalCount;
+
+  useEffect(() => {
+    const onScroll = () => {
+      setHasUserScrolled((prev) => prev || window.scrollY > 0);
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [resetKey]);
 
   useEffect(() => {
     if (!hasMoreToShow || !sentinelRef.current) return;
@@ -40,7 +55,14 @@ export function useVisibleCount({
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting) {
-          setVisibleCount((prev) => Math.min(prev + chunkSize, totalCount));
+          setVisibleCount((prev) => {
+            // Avoid eager preloading on mount when the sentinel starts in view.
+            if (!hasUserScrolled && prev <= initialCount) {
+              return prev;
+            }
+
+            return Math.min(prev + chunkSize, totalCount);
+          });
         }
       },
       { rootMargin: '600px 0px' },
@@ -48,7 +70,7 @@ export function useVisibleCount({
 
     observer.observe(sentinelRef.current);
     return () => observer.disconnect();
-  }, [chunkSize, hasMoreToShow, totalCount]);
+  }, [chunkSize, hasMoreToShow, hasUserScrolled, initialCount, totalCount]);
 
   return {
     visibleCount,

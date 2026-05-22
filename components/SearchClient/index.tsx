@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import { CardList } from '@/components/CardList';
 import {
-  FEATURED_CARDS,
+  FEATURED_POOL_SIZE,
   INITIAL_RENDER_COUNT,
   LOAD_MORE_COUNT,
   SEARCH_DEBOUNCE_MS,
@@ -15,7 +15,7 @@ import {
   SearchResultCount,
 } from '@/components/search/SearchMeta';
 import { useDebouncedValue } from '@/components/search/useDebouncedValue';
-import { useFeaturedSlots } from '@/components/search/useFeaturedSlots';
+import { useFeaturedCards } from '@/components/search/useFeaturedCards';
 import { useSearchResults } from '@/components/search/useSearchResults';
 import { useVisibleCount } from '@/components/search/useVisibleCount';
 import { SearchField } from '@/components/ui/SearchField';
@@ -27,16 +27,19 @@ export function SearchClient() {
 
   const { results, error, isSearching } = useSearchResults(debouncedQuery);
 
-  const activeTotalCount = isSearchMode ? results.length : FEATURED_CARDS.length;
   const { visibleCount, hasMoreToShow, sentinelRef } = useVisibleCount({
     initialCount: INITIAL_RENDER_COUNT,
     chunkSize: LOAD_MORE_COUNT,
-    totalCount: activeTotalCount,
+    totalCount: FEATURED_POOL_SIZE,
     resetKey: debouncedQuery,
   });
 
-  const { slots: featuredSlots, statuses: featuredStatuses } = useFeaturedSlots({
-    queries: FEATURED_CARDS,
+  const {
+    cardIds: featuredCardIds,
+    isLoading: isFeaturedLoading,
+    error: featuredError,
+  } = useFeaturedCards({
+    totalCount: FEATURED_POOL_SIZE,
     visibleCount,
     enabled: !isSearchMode,
   });
@@ -54,13 +57,13 @@ export function SearchClient() {
         showLeadingIcon
       />
       {error && <SearchError error={error} />}
+      {!isSearchMode && featuredError && <SearchError error={featuredError} />}
       <SearchResultCount count={results.length} />
 
       {!isSearchMode && (
         <FeaturedGrid
-          slots={featuredSlots}
-          statuses={featuredStatuses}
-          queries={FEATURED_CARDS}
+          cardIds={featuredCardIds}
+          isLoading={isFeaturedLoading}
           visibleCount={visibleCount}
         />
       )}

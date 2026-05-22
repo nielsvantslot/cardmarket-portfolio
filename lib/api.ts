@@ -251,6 +251,80 @@ function briefToNormalized(card: CardBrief): NormalizedCard {
   };
 }
 
+function shuffle<T>(values: readonly T[]): T[] {
+  const next = [...values];
+  for (let i = next.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const temp = next[i];
+    next[i] = next[j];
+    next[j] = temp;
+  }
+  return next;
+}
+
+function randomIntInclusive(min: number, max: number): number {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function isUsableFeaturedSet(set: SetBrief): boolean {
+  if (set.serie?.id === "tcgp") return false;
+  return (set.cardCount?.official ?? 0) > 0;
+}
+
+async function getRandomCardBatchFromSet(set: SetBrief, pageSize: number): Promise<CardBrief[]> {
+  const totalCards = Math.max(1, set.cardCount.official || set.cardCount.total || 1);
+  const maxPage = Math.max(1, Math.ceil(totalCards / pageSize));
+  const randomPage = randomIntInclusive(1, maxPage);
+
+  const cards = await apiFetch<CardBrief[]>(
+    `/cards?set.id=${encodeURIComponent(set.id)}&pagination:itemsPerPage=${pageSize}&pagination:page=${randomPage}`
+  );
+
+  if (!cards || !Array.isArray(cards) || cards.length === 0) return [];
+
+  return cards.filter((card) => !isPocketBrief(card));
+}
+
+export async function getFeaturedCardIds(count: number, excludedIds: string[] = []): Promise<string[]> {
+  const targetCount = Math.min(120, Math.max(1, Math.floor(count)));
+  const sets = await apiFetch<SetBrief[]>("/sets");
+  if (!sets || !Array.isArray(sets) || sets.length === 0) return [];
+
+  const candidates = shuffle(sets.filter(isUsableFeaturedSet));
+  if (candidates.length === 0) return [];
+
+  const pageSize = 24;
+  const seenIds = new Set<string>(excludedIds);
+  const featuredIds: string[] = [];
+
+  // Fetch random pages from multiple sets in parallel rounds for faster first paint.
+  const setsPerRound = 6;
+  const maxRounds = 4;
+  let nextSetIndex = 0;
+
+  for (let round = 0; round < maxRounds; round++) {
+    if (featuredIds.length >= targetCount) break;
+    if (nextSetIndex >= candidates.length) break;
+
+    const roundSets = candidates.slice(nextSetIndex, nextSetIndex + setsPerRound);
+    nextSetIndex += roundSets.length;
+
+    const roundResults = await Promise.all(roundSets.map((set) => getRandomCardBatchFromSet(set, pageSize)));
+    const roundCards = shuffle(roundResults.flat());
+
+    for (const card of roundCards) {
+      if (seenIds.has(card.id)) continue;
+      seenIds.add(card.id);
+      featuredIds.push(card.id);
+      if (featuredIds.length >= targetCount) {
+        return featuredIds;
+      }
+    }
+  }
+
+  return featuredIds;
+}
+
 // ── Full card fetch ───────────────────────────────────────────────────────────
 
 export async function getCard(id: string): Promise<CardFull | null> {

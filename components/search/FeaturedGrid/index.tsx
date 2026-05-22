@@ -1,51 +1,43 @@
 "use client";
 
-import { CardItem } from '@/components/CardItem';
-import type { SlotStatus } from '@/components/search/types';
+import { FeaturedCardItem } from '@/components/search/FeaturedCardItem';
 import { SkeletonCard } from '@/components/SkeletonCard';
 import { useAuth } from '@/lib/authContext';
-import type { NormalizedCard } from '@/lib/types';
 
 interface FeaturedGridProps {
-  slots: Array<NormalizedCard | null>;
-  statuses: SlotStatus[];
-  queries: readonly string[];
+  cardIds: string[];
+  isLoading: boolean;
   visibleCount: number;
 }
 
-export function FeaturedGrid({ slots, statuses, queries, visibleCount }: FeaturedGridProps) {
+export function FeaturedGrid({ cardIds, isLoading, visibleCount }: FeaturedGridProps) {
   const { user } = useAuth();
-  const visibleIndexes: number[] = [];
+  const visibleIds = cardIds.slice(0, visibleCount);
 
-  for (let i = 0; i < queries.length && visibleIndexes.length < visibleCount; i++) {
-    if (statuses[i] === 'failed') continue;
-    visibleIndexes.push(i);
+  // Show skeletons while waiting for initial ID list to load
+  if (isLoading && visibleIds.length === 0) {
+    return (
+      <div className="card-grid">
+        {Array.from({ length: visibleCount }).map((_, index) => (
+          <SkeletonCard key={`featured-skeleton-${index}`} isAuthenticated={!!user} />
+        ))}
+      </div>
+    );
   }
 
-  if (visibleIndexes.length === 0) {
+  if (visibleIds.length === 0) {
     return null;
   }
 
   return (
-    <>
-      <div className="card-grid">
-        {visibleIndexes.map((slotIndex) => {
-          const card = slots[slotIndex];
-
-          if (card) {
-            return (
-              <CardItem
-                key={queries[slotIndex]}
-                card={card}
-                mode="search"
-                animateIn={false}
-              />
-            );
-          }
-
-          return <SkeletonCard key={queries[slotIndex]} isAuthenticated={!!user} />;
-        })}
-      </div>
-    </>
+    <div className="card-grid">
+      {visibleIds.map((cardId) => (
+        <FeaturedCardItem
+          key={cardId}
+          cardId={cardId}
+          mode="search"
+        />
+      ))}
+    </div>
   );
 }
