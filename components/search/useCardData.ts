@@ -5,7 +5,11 @@ import {
   useState,
 } from 'react';
 
-import type { NormalizedCard } from '@/lib/types';
+import { normalizeCard } from '@/lib/api';
+import type {
+  CardFull,
+  NormalizedCard,
+} from '@/lib/types';
 
 interface UseCardDataResult {
   card: NormalizedCard | null;
@@ -38,20 +42,10 @@ export function useCardData(cardId: string, signal?: AbortSignal): UseCardDataRe
     fetch(`https://api.tcgdex.net/v2/en/cards/${encodeURIComponent(cardId)}`, { signal: requestSignal })
       .then((res) => {
         if (!res.ok) throw new Error(`Card fetch failed: ${res.status}`);
-        return res.json() as Promise<any>;
+        return res.json() as Promise<CardFull>;
       })
       .then((fullCard) => {
-        const normalized: NormalizedCard = {
-          id: fullCard.id,
-          name: fullCard.name,
-          image: fullCard.image ? `${fullCard.image}/low.webp` : undefined,
-          setName: fullCard.set?.name,
-          setId: fullCard.set?.id,
-          localId: fullCard.localId,
-          rarity: fullCard.rarity,
-          price: null,
-          currency: null,
-        };
+        const normalized = normalizeCard(fullCard);
 
         CARD_DATA_CACHE.set(cardId, normalized);
         setCard(normalized);
