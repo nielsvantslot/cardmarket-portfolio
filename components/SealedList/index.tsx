@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import styles from "@/components/forms/forms.module.css";
-import { usePortfolioContext } from "@/lib/portfolioContext";
-import type { SealedProduct } from "@/lib/types";
+import { useState } from 'react';
+
+import styles from '@/components/forms/forms.module.css';
+import { QuantityStepper } from '@/components/ui/QuantityStepper';
+import { usePortfolioContext } from '@/lib/portfolioContext';
+import type { SealedProduct } from '@/lib/types';
 
 const PRODUCT_TYPES: { value: SealedProduct["type"]; label: string; emoji: string }[] = [
   { value: "booster-box", label: "Booster Box", emoji: "📦" },
@@ -270,32 +272,14 @@ function SealedCard({ item }: { item: SealedProduct }) {
           gap: "0.5rem",
         }}>
           {/* Qty control */}
-          <div style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>
-            <button
-              onClick={() => updateSealedItem(item.id, { quantity: Math.max(1, item.quantity - 1) })}
-              style={{
-                width: 22, height: 22, borderRadius: 5,
-                border: "1px solid var(--border)", background: "var(--bg-3)",
-                color: "var(--text)", cursor: "pointer", fontSize: "0.85rem",
-                display: "flex", alignItems: "center", justifyContent: "center",
-              }}
-            >−</button>
-            <span style={{
-              minWidth: 24, textAlign: "center",
-              fontFamily: "var(--font-mono)", fontSize: "0.82rem", fontWeight: 500,
-            }}>
-              {item.quantity}
-            </span>
-            <button
-              onClick={() => updateSealedItem(item.id, { quantity: item.quantity + 1 })}
-              style={{
-                width: 22, height: 22, borderRadius: 5,
-                border: "1px solid var(--border)", background: "var(--bg-3)",
-                color: "var(--text)", cursor: "pointer", fontSize: "0.85rem",
-                display: "flex", alignItems: "center", justifyContent: "center",
-              }}
-            >+</button>
-          </div>
+          <QuantityStepper
+            value={item.quantity}
+            min={1}
+            onChange={(nextQuantity) => updateSealedItem(item.id, { quantity: nextQuantity })}
+            gap="0.25rem"
+            buttonFontSize="0.85rem"
+            valueMinWidth={24}
+          />
 
           {/* Price */}
           {totalCost != null ? (

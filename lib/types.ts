@@ -97,6 +97,10 @@ export interface CardFull {
 export interface PortfolioEntry {
   cardId: string;
   quantity: number;
+  gradingKey: string;
+  gradingCompany: string | null;
+  gradingGrade: string | null;
+  manualPriceOverride: number | null;
   addedAt: number;
 }
 

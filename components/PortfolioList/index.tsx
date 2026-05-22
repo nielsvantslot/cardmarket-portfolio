@@ -8,7 +8,7 @@ import {
 
 import Link from 'next/link';
 
-import { CardList } from '@/components/CardList';
+import { CardItem } from '@/components/CardItem';
 import { PortfolioHistoryChart } from '@/components/PortfolioHistoryChart';
 import { SearchField } from '@/components/ui/SearchField';
 import { StatCard } from '@/components/ui/StatCard';
@@ -65,9 +65,9 @@ export function PortfolioList() {
       return;
     }
 
-    const missing = entries
+    const missing = Array.from(new Set(entries
       .map((e) => e.cardId)
-      .filter((id) => !cards.has(id));
+      .filter((id) => !cards.has(id))));
 
     if (missing.length === 0) return;
 
@@ -85,9 +85,14 @@ export function PortfolioList() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entries, hydrated]);
 
-  // Compute stats
-  const quantities: Record<string, number> = {};
-  entries.forEach((e) => { quantities[e.cardId] = e.quantity; });
+  const lotRows = useMemo(() => {
+    return entries
+      .map((entry) => ({
+        entry,
+        card: cards.get(entry.cardId),
+      }))
+      .filter((row): row is { entry: typeof entries[number]; card: NormalizedCard } => Boolean(row.card));
+  }, [cards, entries]);
 
   const totalCards = entries.reduce((sum, e) => sum + e.quantity, 0);
   const uniqueCards = entries.length;
@@ -96,48 +101,45 @@ export function PortfolioList() {
   let cardsWithPrice = 0;
   entries.forEach((e) => {
     const card = cards.get(e.cardId);
-    if (card?.price != null) {
-      totalValue += card.price * e.quantity;
+    const effectiveUnitPrice = e.gradingKey
+      ? e.manualPriceOverride
+      : (card?.price ?? null);
+    if (effectiveUnitPrice != null) {
+      totalValue += effectiveUnitPrice * e.quantity;
       cardsWithPrice++;
     }
   });
 
   const allCardsLoaded = entries.length === 0 || entries.every((entry) => cards.has(entry.cardId));
 
-  const normalizedCards = useMemo(() => {
-    const filtered = entries
-      .map((entry) => ({
-        entry,
-        card: cards.get(entry.cardId),
-      }))
-      .filter((row): row is { entry: typeof entries[number]; card: NormalizedCard } => Boolean(row.card));
-
+  const visibleRows = useMemo(() => {
     const trimmedQuery = query.trim().toLowerCase();
-    const visible = trimmedQuery
-      ? filtered.filter(({ entry, card }) => {
+    const filtered = trimmedQuery
+      ? lotRows.filter(({ entry, card }) => {
           const haystack = [
             card.name,
             card.setName,
             card.localId,
             entry.cardId,
             card.rarity,
+            entry.gradingCompany,
+            entry.gradingGrade,
           ]
             .filter(Boolean)
             .join(" ")
             .toLowerCase();
           return haystack.includes(trimmedQuery);
         })
-      : filtered;
+      : lotRows;
 
-    return visible
+    return filtered
       .sort((left, right) => {
-        const rightWorth = (right.card.price ?? 0) * right.entry.quantity;
-        const leftWorth = (left.card.price ?? 0) * left.entry.quantity;
+        const rightWorth = ((right.entry.gradingKey ? right.entry.manualPriceOverride : right.card.price) ?? 0) * right.entry.quantity;
+        const leftWorth = ((left.entry.gradingKey ? left.entry.manualPriceOverride : left.card.price) ?? 0) * left.entry.quantity;
         if (rightWorth !== leftWorth) return rightWorth - leftWorth;
         return left.card.name.localeCompare(right.card.name);
-      })
-      .map(({ card }) => card);
-  }, [cards, entries, query]);
+      });
+  }, [lotRows, query]);
 
   useEffect(() => {
     if (!hydrated || entries.length === 0 || portfolioMutationVersion === 0 || !allCardsLoaded) return;
@@ -291,15 +293,38 @@ export function PortfolioList() {
         clearLabel="Clear portfolio search"
       />
 
-      {/* Card grid */}
-      <CardList
-        cards={normalizedCards}
-        mode="portfolio"
-        quantities={quantities}
-        onQuantityChange={updateQuantity}
-        onRemove={removeCard}
-        emptyMessage={query.trim() ? `No cards found for "${query.trim()}"` : "Loading cards…"}
-      />
+      {visibleRows.length === 0 ? (
+        <div style={{
+          textAlign: "center",
+          padding: "2.5rem 1rem",
+          border: "1px dashed var(--border)",
+          borderRadius: 12,
+          color: "var(--text-3)",
+          fontFamily: "var(--font-mono)",
+          fontSize: "0.8rem",
+        }}>
+          {query.trim() ? `No cards found for "${query.trim()}"` : "Loading cards..."}
+        </div>
+      ) : (
+        <div className="card-grid">
+          {visibleRows.map(({ entry, card }, index) => (
+            <CardItem
+              key={`${entry.cardId}:${entry.gradingKey}`}
+              card={card}
+              mode="portfolio"
+              quantity={entry.quantity}
+              gradingKey={entry.gradingKey}
+              grading={entry.gradingCompany && entry.gradingGrade
+                ? { company: entry.gradingCompany, grade: entry.gradingGrade }
+                : undefined}
+              manualPriceOverride={entry.manualPriceOverride}
+              onQuantityChange={(qty) => updateQuantity(entry.cardId, entry.gradingKey, qty)}
+              onRemove={() => removeCard(entry.cardId, entry.gradingKey)}
+              style={{ animationDelay: `${index * 30}ms` }}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

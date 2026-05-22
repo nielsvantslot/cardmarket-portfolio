@@ -8,7 +8,7 @@ import {
 
 import Link from 'next/link';
 
-import { CardList } from '@/components/CardList';
+import { CardItem } from '@/components/CardItem';
 import { SearchField } from '@/components/ui/SearchField';
 import { StatCard } from '@/components/ui/StatCard';
 import {
@@ -30,7 +30,7 @@ export function PublicPortfolioClient({ ownerName, entries }: PublicPortfolioCli
   const [query, setQuery] = useState("");
 
   useEffect(() => {
-    const ids = entries.map((entry) => entry.cardId);
+    const ids = Array.from(new Set(entries.map((entry) => entry.cardId)));
     if (ids.length === 0) return;
 
     getCards(ids).then((result) => {
@@ -43,21 +43,17 @@ export function PublicPortfolioClient({ ownerName, entries }: PublicPortfolioCli
   }, [entries]);
 
   const totalCards = entries.reduce((sum, entry) => sum + entry.quantity, 0);
+  const uniqueCardCount = useMemo(() => new Set(entries.map((entry) => entry.cardId)).size, [entries]);
   const totalValue = entries.reduce((sum, entry) => {
     const card = cardsMap.get(entry.cardId);
-    if (!card?.price) return sum;
-    return sum + card.price * entry.quantity;
+    const unitPrice = entry.gradingKey
+      ? entry.manualPriceOverride
+      : (card?.price ?? null);
+    if (unitPrice == null) return sum;
+    return sum + unitPrice * entry.quantity;
   }, 0);
 
-  const quantities = useMemo(() => {
-    const next: Record<string, number> = {};
-    entries.forEach((entry) => {
-      next[entry.cardId] = entry.quantity;
-    });
-    return next;
-  }, [entries]);
-
-  const normalizedCards = useMemo(() => {
+  const visibleRows = useMemo(() => {
     const trimmedQuery = query.trim().toLowerCase();
 
     return entries
@@ -75,6 +71,8 @@ export function PublicPortfolioClient({ ownerName, entries }: PublicPortfolioCli
           card.localId,
           entry.cardId,
           card.rarity,
+          entry.gradingCompany,
+          entry.gradingGrade,
         ]
           .filter(Boolean)
           .join(" ")
@@ -83,12 +81,11 @@ export function PublicPortfolioClient({ ownerName, entries }: PublicPortfolioCli
         return haystack.includes(trimmedQuery);
       })
       .sort((left, right) => {
-        const rightWorth = (right.card.price ?? 0) * right.entry.quantity;
-        const leftWorth = (left.card.price ?? 0) * left.entry.quantity;
+        const rightWorth = ((right.entry.gradingKey ? right.entry.manualPriceOverride : right.card.price) ?? 0) * right.entry.quantity;
+        const leftWorth = ((left.entry.gradingKey ? left.entry.manualPriceOverride : left.card.price) ?? 0) * left.entry.quantity;
         if (rightWorth !== leftWorth) return rightWorth - leftWorth;
         return left.card.name.localeCompare(right.card.name);
-      })
-      .map(({ card }) => card);
+      });
   }, [cardsMap, entries, query]);
 
   return (
@@ -110,7 +107,7 @@ export function PublicPortfolioClient({ ownerName, entries }: PublicPortfolioCli
 
       <div className="portfolio-stats-grid">
         <StatCard label="Total Cards" value={String(totalCards)} />
-        <StatCard label="Unique Cards" value={String(entries.length)} />
+        <StatCard label="Unique Cards" value={String(uniqueCardCount)} />
         <StatCard label="Portfolio Value" value={totalValue > 0 ? `~${totalValue.toFixed(2)}` : "—"} accent />
       </div>
 
@@ -121,12 +118,37 @@ export function PublicPortfolioClient({ ownerName, entries }: PublicPortfolioCli
         clearLabel="Clear public portfolio search"
       />
 
-      <CardList
-        cards={normalizedCards}
-        mode="public"
-        quantities={quantities}
-        emptyMessage={query.trim() ? `No cards found for "${query.trim()}"` : "No public cards yet."}
-      />
+      {visibleRows.length === 0 ? (
+        <div style={{
+          textAlign: "center",
+          padding: "2.5rem 1rem",
+          border: "1px dashed var(--border)",
+          borderRadius: 12,
+          color: "var(--text-3)",
+          fontFamily: "var(--font-mono)",
+          fontSize: "0.8rem",
+        }}>
+          {query.trim() ? `No cards found for "${query.trim()}"` : "No public cards yet."}
+        </div>
+      ) : (
+        <div className="card-grid">
+          {visibleRows.map(({ entry, card }, index) => (
+            <CardItem
+              key={`${entry.cardId}:${entry.gradingKey}`}
+              card={card}
+              mode="public"
+              quantity={entry.quantity}
+              gradingKey={entry.gradingKey}
+              grading={entry.gradingCompany && entry.gradingGrade
+                ? { company: entry.gradingCompany, grade: entry.gradingGrade }
+                : undefined}
+              manualPriceOverride={entry.manualPriceOverride}
+              animateIn={false}
+              style={{ animationDelay: `${index * 30}ms` }}
+            />
+          ))}
+        </div>
+      )}
 
       <div style={{ textAlign: "center", marginTop: "0.25rem" }}>
         <Link href="/register" style={{ color: "var(--accent)", fontWeight: 600, textDecoration: "none" }}>

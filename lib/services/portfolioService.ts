@@ -21,8 +21,16 @@ export interface SnapshotInput {
 export interface PortfolioService {
   getPortfolio(): Promise<PortfolioResponse>;
   addCard(cardId: string): Promise<{ entry: PortfolioEntry }>;
-  removeCard(cardId: string): Promise<{ removed: true }>;
-  updateCardQuantity(cardId: string, quantity: number): Promise<{ entry?: PortfolioEntry }>;
+  addGradedCard(input: {
+    cardId: string;
+    gradingCompany: string;
+    gradingGrade: string;
+    manualPriceOverride?: number | null;
+    quantity?: number;
+  }): Promise<{ entry: PortfolioEntry }>;
+  removeCard(cardId: string, gradingKey: string): Promise<{ removed: true }>;
+  updateCardQuantity(cardId: string, gradingKey: string, quantity: number): Promise<{ entry?: PortfolioEntry }>;
+  updateManualPriceOverride(cardId: string, gradingKey: string, manualPriceOverride: number | null): Promise<{ entry?: PortfolioEntry }>;
   addSealedItem(item: Omit<SealedProduct, "id" | "addedAt">): Promise<{ item: SealedProduct }>;
   removeSealedItem(id: string): Promise<{ removed: true }>;
   updateSealedItem(id: string, patch: Partial<SealedProduct>): Promise<{ item: SealedProduct }>;
@@ -43,17 +51,39 @@ export const portfolioService: PortfolioService = {
     });
   },
 
-  async removeCard(cardId: string) {
-    return requestJson<{ removed: true }>(`/api/portfolio/cards?cardId=${encodeURIComponent(cardId)}`, {
+  async addGradedCard(input) {
+    return requestJson<{ entry: PortfolioEntry }>("/api/portfolio/cards", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        cardId: input.cardId,
+        gradingCompany: input.gradingCompany,
+        gradingGrade: input.gradingGrade,
+        manualPriceOverride: input.manualPriceOverride,
+        delta: Math.max(1, Math.trunc(input.quantity ?? 1)),
+      }),
+    });
+  },
+
+  async removeCard(cardId: string, gradingKey: string) {
+    return requestJson<{ removed: true }>(`/api/portfolio/cards?cardId=${encodeURIComponent(cardId)}&gradingKey=${encodeURIComponent(gradingKey)}`, {
       method: "DELETE",
     });
   },
 
-  async updateCardQuantity(cardId: string, quantity: number) {
+  async updateCardQuantity(cardId: string, gradingKey: string, quantity: number) {
     return requestJson<{ entry?: PortfolioEntry }>("/api/portfolio/cards", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cardId, quantity }),
+      body: JSON.stringify({ cardId, gradingKey, quantity }),
+    });
+  },
+
+  async updateManualPriceOverride(cardId: string, gradingKey: string, manualPriceOverride: number | null) {
+    return requestJson<{ entry?: PortfolioEntry }>("/api/portfolio/cards", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cardId, gradingKey, manualPriceOverride }),
     });
   },
 

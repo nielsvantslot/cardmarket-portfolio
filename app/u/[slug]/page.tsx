@@ -12,7 +12,15 @@ export default async function PublicPortfolioPage({ params }: { params: Promise<
       name: true,
       username: true,
       portfolioCards: {
-        select: { cardId: true, quantity: true, createdAt: true },
+        select: {
+          cardId: true,
+          quantity: true,
+          gradingKey: true,
+          gradingCompany: true,
+          gradingGrade: true,
+          manualPriceOverride: true,
+          createdAt: true,
+        },
         orderBy: { createdAt: "desc" },
       },
     },
@@ -25,6 +33,10 @@ export default async function PublicPortfolioPage({ params }: { params: Promise<
   const entries = user.portfolioCards.map((entry) => ({
     cardId: entry.cardId,
     quantity: entry.quantity,
+    gradingKey: entry.gradingKey,
+    gradingCompany: entry.gradingCompany,
+    gradingGrade: entry.gradingGrade,
+    manualPriceOverride: entry.manualPriceOverride,
     addedAt: entry.createdAt.getTime(),
   }));
 

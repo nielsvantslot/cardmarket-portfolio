@@ -18,6 +18,10 @@ export async function GET() {
         select: {
           cardId: true,
           quantity: true,
+          gradingKey: true,
+          gradingCompany: true,
+          gradingGrade: true,
+          manualPriceOverride: true,
           createdAt: true,
         },
       }),
@@ -44,6 +48,10 @@ export async function GET() {
       entries: entries.map((entry) => ({
         cardId: entry.cardId,
         quantity: entry.quantity,
+        gradingKey: entry.gradingKey,
+        gradingCompany: entry.gradingCompany,
+        gradingGrade: entry.gradingGrade,
+        manualPriceOverride: entry.manualPriceOverride,
         addedAt: entry.createdAt.getTime(),
       })),
       sealedItems: sealedItems.map((item) => ({

@@ -44,39 +44,91 @@ export function usePortfolio(service: PortfolioService = portfolioService) {
     await service.addCard(cardId);
 
     setEntries((prev) => {
-      const existing = prev.find((entry) => entry.cardId === cardId);
+      const existing = prev.find((entry) => entry.cardId === cardId && entry.gradingKey === "");
       if (!existing) {
-        return [...prev, { cardId, quantity: 1, addedAt: Date.now() }];
+        return [
+          ...prev,
+          {
+            cardId,
+            quantity: 1,
+            gradingKey: "",
+            gradingCompany: null,
+            gradingGrade: null,
+            manualPriceOverride: null,
+            addedAt: Date.now(),
+          },
+        ];
       }
       return prev.map((entry) =>
-        entry.cardId === cardId ? { ...entry, quantity: entry.quantity + 1 } : entry
+        (entry.cardId === cardId && entry.gradingKey === "")
+          ? { ...entry, quantity: entry.quantity + 1 }
+          : entry
       );
     });
     setPortfolioMutationVersion((prev) => prev + 1);
   }, [service]);
 
-  const removeCard = useCallback(async (cardId: string) => {
-    await service.removeCard(cardId);
-
-    setEntries((prev) => prev.filter((entry) => entry.cardId !== cardId));
-    setPortfolioMutationVersion((prev) => prev + 1);
-  }, [service]);
-
-  const updateQuantity = useCallback(async (cardId: string, quantity: number) => {
-    await service.updateCardQuantity(cardId, quantity);
+  const addGradedCard = useCallback(async (input: {
+    cardId: string;
+    gradingCompany: string;
+    gradingGrade: string;
+    manualPriceOverride?: number | null;
+    quantity?: number;
+  }) => {
+    const response = await service.addGradedCard(input);
+    const entry = response.entry;
 
     setEntries((prev) => {
-      if (quantity <= 0) return prev.filter((entry) => entry.cardId !== cardId);
+      const existing = prev.find((current) =>
+        current.cardId === entry.cardId && current.gradingKey === entry.gradingKey
+      );
 
-      const exists = prev.some((entry) => entry.cardId === cardId);
-      if (!exists) {
-        return [...prev, { cardId, quantity, addedAt: Date.now() }];
+      if (!existing) {
+        return [...prev, entry];
+      }
+
+      return prev.map((current) => {
+        if (current.cardId !== entry.cardId || current.gradingKey !== entry.gradingKey) return current;
+        return entry;
+      });
+    });
+    setPortfolioMutationVersion((prev) => prev + 1);
+  }, [service]);
+
+  const removeCard = useCallback(async (cardId: string, gradingKey: string) => {
+    await service.removeCard(cardId, gradingKey);
+
+    setEntries((prev) => prev.filter((entry) => !(entry.cardId === cardId && entry.gradingKey === gradingKey)));
+    setPortfolioMutationVersion((prev) => prev + 1);
+  }, [service]);
+
+  const updateQuantity = useCallback(async (cardId: string, gradingKey: string, quantity: number) => {
+    await service.updateCardQuantity(cardId, gradingKey, quantity);
+
+    setEntries((prev) => {
+      if (quantity <= 0) {
+        return prev.filter((entry) => !(entry.cardId === cardId && entry.gradingKey === gradingKey));
       }
 
       return prev.map((entry) =>
-        entry.cardId === cardId ? { ...entry, quantity } : entry
+        (entry.cardId === cardId && entry.gradingKey === gradingKey)
+          ? { ...entry, quantity }
+          : entry
       );
     });
+    setPortfolioMutationVersion((prev) => prev + 1);
+  }, [service]);
+
+  const updateManualPriceOverride = useCallback(async (cardId: string, gradingKey: string, manualPriceOverride: number | null) => {
+    await service.updateManualPriceOverride(cardId, gradingKey, manualPriceOverride);
+
+    setEntries((prev) => prev.map((entry) => {
+      if (entry.cardId !== cardId || entry.gradingKey !== gradingKey) return entry;
+      return {
+        ...entry,
+        manualPriceOverride,
+      };
+    }));
     setPortfolioMutationVersion((prev) => prev + 1);
   }, [service]);
 
@@ -86,7 +138,9 @@ export function usePortfolio(service: PortfolioService = portfolioService) {
   );
 
   const getQuantity = useCallback(
-    (cardId: string) => entries.find((entry) => entry.cardId === cardId)?.quantity ?? 0,
+    (cardId: string) => entries
+      .filter((entry) => entry.cardId === cardId)
+      .reduce((sum, entry) => sum + entry.quantity, 0),
     [entries]
   );
 
@@ -122,8 +176,10 @@ export function usePortfolio(service: PortfolioService = portfolioService) {
     sealedItems,
     hydrated,
     addCard,
+    addGradedCard,
     removeCard,
     updateQuantity,
+    updateManualPriceOverride,
     hasCard,
     getQuantity,
     portfolioMutationVersion,
