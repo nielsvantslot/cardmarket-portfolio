@@ -67,11 +67,9 @@ export async function POST(request: Request) {
     });
 
     const nextQuantity = Math.max(1, (existing?.quantity ?? 0) + delta);
-    const manualPriceOverride = gradingKey
-      ? (hasManualPriceOverride
-          ? normalizeManualPrice(body.manualPriceOverride)
-          : (existing?.manualPriceOverride ?? null))
-      : null;
+    const manualPriceOverride = hasManualPriceOverride
+      ? normalizeManualPrice(body.manualPriceOverride)
+      : (existing?.manualPriceOverride ?? null);
 
     const entry = await prisma.portfolioCard.upsert({
       where: {
@@ -168,7 +166,7 @@ export async function PATCH(request: Request) {
     }
 
     const nextManualPriceOverride = hasManualPricePatch
-      ? (existing.gradingKey ? normalizeManualPrice(body.manualPriceOverride) : null)
+      ? normalizeManualPrice(body.manualPriceOverride)
       : existing.manualPriceOverride;
 
     const entry = await prisma.portfolioCard.upsert({

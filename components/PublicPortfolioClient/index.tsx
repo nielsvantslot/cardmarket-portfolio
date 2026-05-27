@@ -46,9 +46,7 @@ export function PublicPortfolioClient({ ownerName, entries }: PublicPortfolioCli
   const uniqueCardCount = useMemo(() => new Set(entries.map((entry) => entry.cardId)).size, [entries]);
   const totalValue = entries.reduce((sum, entry) => {
     const card = cardsMap.get(entry.cardId);
-    const unitPrice = entry.gradingKey
-      ? entry.manualPriceOverride
-      : (card?.price ?? null);
+    const unitPrice = entry.manualPriceOverride ?? card?.price ?? null;
     if (unitPrice == null) return sum;
     return sum + unitPrice * entry.quantity;
   }, 0);
@@ -81,8 +79,8 @@ export function PublicPortfolioClient({ ownerName, entries }: PublicPortfolioCli
         return haystack.includes(trimmedQuery);
       })
       .sort((left, right) => {
-        const rightWorth = ((right.entry.gradingKey ? right.entry.manualPriceOverride : right.card.price) ?? 0) * right.entry.quantity;
-        const leftWorth = ((left.entry.gradingKey ? left.entry.manualPriceOverride : left.card.price) ?? 0) * left.entry.quantity;
+        const rightWorth = ((right.entry.manualPriceOverride ?? right.card.price) ?? 0) * right.entry.quantity;
+        const leftWorth = ((left.entry.manualPriceOverride ?? left.card.price) ?? 0) * left.entry.quantity;
         if (rightWorth !== leftWorth) return rightWorth - leftWorth;
         return left.card.name.localeCompare(right.card.name);
       });

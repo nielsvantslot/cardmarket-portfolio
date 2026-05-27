@@ -74,9 +74,7 @@ export function CardItem({
     router.push(`/cards/${encodeURIComponent(card.id)}`);
   }
 
-  const effectiveUnitPrice = isGraded
-    ? (manualPriceOverride ?? null)
-    : card.price;
+  const effectiveUnitPrice = manualPriceOverride ?? card.price;
   const totalValue = effectiveUnitPrice != null && quantity != null ? effectiveUnitPrice * quantity : null;
 
   return (

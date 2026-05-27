@@ -66,7 +66,7 @@ export function PortfolioPositionsSection({
             const manualInvalid = manualDraft.trim().length > 0 && parsedDraft == null;
             const isHighlighted = lot.gradingKey === highlightKey;
             const label = lot.gradingKey ? `${lot.gradingCompany} ${lot.gradingGrade}` : 'Raw';
-            const unitPrice = lot.gradingKey ? lot.manualPriceOverride : card?.price ?? null;
+            const unitPrice = lot.manualPriceOverride ?? card?.price ?? null;
 
             return (
               <div
@@ -107,53 +107,51 @@ export function PortfolioPositionsSection({
                   </button>
                 </div>
 
-                {lot.gradingKey && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                    <input
-                      value={manualDraft}
-                      onChange={(event) => onManualDraftChange(lot.gradingKey, event.target.value)}
-                      inputMode="decimal"
-                      placeholder="Manual price override"
-                      style={{
-                        background: 'var(--bg-2)',
-                        border: '1px solid var(--border)',
-                        borderRadius: 7,
-                        color: 'var(--text)',
-                        padding: '0.35rem 0.45rem',
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: '0.72rem',
-                        width: 170,
-                      }}
-                    />
-                    <button
-                      onClick={() => onManualOverrideSave(lot.gradingKey, parsedDraft)}
-                      disabled={manualInvalid}
-                      style={{
-                        border: '1px solid rgba(255, 214, 0, 0.75)',
-                        background: 'rgba(255, 214, 0, 0.13)',
-                        color: '#e5bf00',
-                        borderRadius: 7,
-                        padding: '0.35rem 0.55rem',
-                        fontSize: '0.68rem',
-                        cursor: manualInvalid ? 'not-allowed' : 'pointer',
-                        opacity: manualInvalid ? 0.7 : 1,
-                      }}
-                    >
-                      save override
-                    </button>
-                    <button
-                      onClick={() => onManualOverrideClear(lot.gradingKey)}
-                      style={{ border: '1px solid var(--border)', background: 'var(--bg-2)', color: 'var(--text-2)', borderRadius: 7, padding: '0.35rem 0.55rem', fontSize: '0.68rem', cursor: 'pointer' }}
-                    >
-                      clear
-                    </button>
-                    {manualInvalid && (
-                      <div style={{ color: 'var(--red)', fontSize: '0.7rem', fontFamily: 'var(--font-mono)' }}>
-                        invalid price
-                      </div>
-                    )}
-                  </div>
-                )}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                  <input
+                    value={manualDraft}
+                    onChange={(event) => onManualDraftChange(lot.gradingKey, event.target.value)}
+                    inputMode="decimal"
+                    placeholder="Manual price override"
+                    style={{
+                      background: 'var(--bg-2)',
+                      border: '1px solid var(--border)',
+                      borderRadius: 7,
+                      color: 'var(--text)',
+                      padding: '0.35rem 0.45rem',
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: '0.72rem',
+                      width: 170,
+                    }}
+                  />
+                  <button
+                    onClick={() => onManualOverrideSave(lot.gradingKey, parsedDraft)}
+                    disabled={manualInvalid}
+                    style={{
+                      border: '1px solid rgba(255, 214, 0, 0.75)',
+                      background: 'rgba(255, 214, 0, 0.13)',
+                      color: '#e5bf00',
+                      borderRadius: 7,
+                      padding: '0.35rem 0.55rem',
+                      fontSize: '0.68rem',
+                      cursor: manualInvalid ? 'not-allowed' : 'pointer',
+                      opacity: manualInvalid ? 0.7 : 1,
+                    }}
+                  >
+                    save override
+                  </button>
+                  <button
+                    onClick={() => onManualOverrideClear(lot.gradingKey)}
+                    style={{ border: '1px solid var(--border)', background: 'var(--bg-2)', color: 'var(--text-2)', borderRadius: 7, padding: '0.35rem 0.55rem', fontSize: '0.68rem', cursor: 'pointer' }}
+                  >
+                    clear
+                  </button>
+                  {manualInvalid && (
+                    <div style={{ color: 'var(--red)', fontSize: '0.7rem', fontFamily: 'var(--font-mono)' }}>
+                      invalid price
+                    </div>
+                  )}
+                </div>
               </div>
             );
           })}

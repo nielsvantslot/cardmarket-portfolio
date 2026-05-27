@@ -101,9 +101,7 @@ export function PortfolioList() {
   let cardsWithPrice = 0;
   entries.forEach((e) => {
     const card = cards.get(e.cardId);
-    const effectiveUnitPrice = e.gradingKey
-      ? e.manualPriceOverride
-      : (card?.price ?? null);
+    const effectiveUnitPrice = e.manualPriceOverride ?? card?.price ?? null;
     if (effectiveUnitPrice != null) {
       totalValue += effectiveUnitPrice * e.quantity;
       cardsWithPrice++;
@@ -134,8 +132,8 @@ export function PortfolioList() {
 
     return filtered
       .sort((left, right) => {
-        const rightWorth = ((right.entry.gradingKey ? right.entry.manualPriceOverride : right.card.price) ?? 0) * right.entry.quantity;
-        const leftWorth = ((left.entry.gradingKey ? left.entry.manualPriceOverride : left.card.price) ?? 0) * left.entry.quantity;
+        const rightWorth = ((right.entry.manualPriceOverride ?? right.card.price) ?? 0) * right.entry.quantity;
+        const leftWorth = ((left.entry.manualPriceOverride ?? left.card.price) ?? 0) * left.entry.quantity;
         if (rightWorth !== leftWorth) return rightWorth - leftWorth;
         return left.card.name.localeCompare(right.card.name);
       });
