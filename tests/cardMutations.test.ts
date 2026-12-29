@@ -3,6 +3,7 @@ import { beforeEach, test } from 'node:test';
 
 import { createCardMutations } from '../lib/cardMutations';
 import { buildGradingKey } from '../lib/gradingKey';
+import { createSaveQueue } from '../lib/saveQueue';
 import type { PortfolioService } from '../lib/services/portfolioService';
 import type { PortfolioEntry } from '../lib/types';
 
@@ -67,19 +68,20 @@ const service = {
 } as unknown as PortfolioService;
 
 function mutations() {
-  return createCardMutations({
-    service,
-    setEntries: (update) => { screen = update(screen); },
+  const queue = createSaveQueue({
     reload: async () => {
       const snapshot = server;
       await tick();
       if (failReload) throw new Error('offline');
       return () => { screen = snapshot; };
     },
-    onSaved: () => {},
     onSettledChange: (value) => { settled = value; },
     onError: (failed) => { errors.push(failed); },
   });
+  return {
+    refresh: queue.refresh,
+    ...createCardMutations({ service, queue, setEntries: (update) => { screen = update(screen); }, onSaved: () => {} }),
+  };
 }
 
 const quantity = (entries: PortfolioEntry[], key = '') => entries.find((entry) => entry.gradingKey === key)?.quantity ?? 0;

@@ -66,6 +66,7 @@ npm run dev
 - Login allows 5 attempts per email and IP address, and 50 failed attempts per IP address, every 15 minutes. The IP comes from `X-Forwarded-For`, which Vercel sets; on another host, make sure the proxy overwrites it.
 - Registration allows 5 attempts per IP address every hour.
 - Portfolios are private until the owner turns on sharing in the settings.
+- Sealed products are tracked by what you paid. They aren't part of the portfolio value or its history, and visitors don't see them.
 - Portfolio history gets a point when the number of cards or a price you set changes, and otherwise at most one per day (UTC). A daily job adds the points for days without a visit; it runs on Vercel at some point between 3:00 and 4:00 UTC (see `crons` in `vercel.json`).
 - For production, rotate `AUTH_SECRET` and use a managed Postgres instance.
 

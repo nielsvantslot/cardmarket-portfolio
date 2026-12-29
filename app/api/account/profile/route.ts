@@ -6,6 +6,7 @@ import {
   SESSION_USER_SELECT,
 } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { MAX_BIO_LENGTH } from '@/lib/profile';
 import { routeErrorResponse } from '@/lib/routeError';
 
 interface ProfileBody {
@@ -83,7 +84,11 @@ export async function PATCH(request: Request) {
     }
 
     if (body.bio !== undefined) {
-      updates.bio = body.bio.trim() || null;
+      const bio = typeof body.bio === "string" ? body.bio.trim() : null;
+      if (bio === null || bio.length > MAX_BIO_LENGTH) {
+        return NextResponse.json({ error: `Bio can be ${MAX_BIO_LENGTH} characters at most.` }, { status: 400 });
+      }
+      updates.bio = bio || null;
     }
 
     if (body.isPublic !== undefined) {

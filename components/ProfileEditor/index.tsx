@@ -9,6 +9,7 @@ import {
 import { useRouter } from 'next/navigation';
 
 import { useAuth } from '@/lib/authContext';
+import { MAX_BIO_LENGTH } from '@/lib/profile';
 import { accountService } from '@/lib/services/accountService';
 import type { AuthUser } from '@/lib/types';
 import styles from '@/components/forms/forms.module.css';
@@ -180,7 +181,11 @@ export function ProfileEditor({ mode, initialUser, title, description }: Profile
         className={styles.formInput}
         style={{ minHeight: 90, resize: "vertical" }}
         placeholder="Tell people what you collect"
+        maxLength={MAX_BIO_LENGTH}
       />
+      <span style={{ color: "var(--text-2)", fontSize: "0.78rem" }}>
+        Shown on your public portfolio when you share it. {MAX_BIO_LENGTH} characters at most.
+      </span>
 
       {error && <div className={styles.formError}>{error}</div>}
       {saved && !error && mode === "settings" && (

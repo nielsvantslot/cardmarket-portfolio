@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 
-import { PortfolioList } from '@/components/PortfolioList';
 import { useAuth } from '@/lib/authContext';
+
+import { PortfolioTabs } from './PortfolioTabs';
 
 export default function PortfolioPage() {
   const { user, authLoading } = useAuth();
@@ -105,7 +106,7 @@ export default function PortfolioPage() {
         </p>
       </div>
 
-      <PortfolioList />
+      <PortfolioTabs />
     </div>
   );
 }

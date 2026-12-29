@@ -16,7 +16,7 @@ const profile = require('../app/api/account/profile/route') as typeof import('..
 const sealed = require('../app/api/portfolio/sealed/route') as typeof import('../app/api/portfolio/sealed/route');
 const sealedItem = require('../app/api/portfolio/sealed/[id]/route') as typeof import('../app/api/portfolio/sealed/[id]/route');
 
-const request = (body = '{"name":"Booster box"}') => new Request('http://localhost/', { method: 'POST', body });
+const request = (body = '{"name":"Booster box","type":"booster-box","condition":"sealed","quantity":1}') => new Request('http://localhost/', { method: 'POST', body });
 const context = { params: Promise.resolve({ id: 'item-1' }) };
 
 const ROUTES: [string, (body?: string) => Promise<Response>][] = [

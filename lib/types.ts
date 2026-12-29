@@ -126,18 +126,19 @@ export interface PortfolioSnapshotPoint {
 export type SealedCondition = "sealed" | "opened";
 
 export interface SealedProduct {
-  id: string;           // uuid
-  name: string;         // e.g. "Scarlet & Violet Booster Box"
-  setName?: string;     // e.g. "Scarlet & Violet"
+  id: string;
+  name: string;                 // e.g. "Scarlet & Violet Booster Box"
+  setName: string | null;       // e.g. "Scarlet & Violet"
   type: "booster-box" | "booster-pack" | "etb" | "tin" | "collection-box" | "blister" | "other";
   condition: SealedCondition;
   quantity: number;
-  purchasePrice?: number; // what you paid per unit
-  currency?: string;      // "USD" | "EUR"
-  notes?: string;
+  purchasePrice: number | null; // paid per item
+  currency: string | null;      // "EUR", "USD" or "GBP"; null without a price
+  notes: string | null;
   addedAt: number;
-  imageUrl?: string;
 }
+
+export type SealedInput = Omit<SealedProduct, "id" | "addedAt">;
 
 // ── Normalized (used throughout UI) ──────────────────────────────────────────
 

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { requireSessionUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { toSealedProduct } from '@/lib/sealedProduct';
 
 export async function GET() {
   let user;
@@ -54,19 +55,7 @@ export async function GET() {
         manualPriceOverride: entry.manualPriceOverride,
         addedAt: entry.createdAt.getTime(),
       })),
-      sealedItems: sealedItems.map((item) => ({
-        id: item.id,
-        name: item.name,
-        setName: item.setName ?? undefined,
-        type: item.type,
-        condition: item.condition,
-        quantity: item.quantity,
-        purchasePrice: item.purchasePrice ?? undefined,
-        currency: item.currency ?? undefined,
-        notes: item.notes ?? undefined,
-        imageUrl: item.imageUrl ?? undefined,
-        addedAt: item.createdAt.getTime(),
-      })),
+      sealedItems: sealedItems.map(toSealedProduct),
       latestSnapshot: latestSnapshot
         ? {
             totalValue: latestSnapshot.totalValue,

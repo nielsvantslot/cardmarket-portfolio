@@ -28,10 +28,11 @@ import {
 
 interface PublicPortfolioClientProps {
   ownerName: string;
+  bio: string | null;
   entries: PortfolioEntry[];
 }
 
-export function PublicPortfolioClient({ ownerName, entries }: PublicPortfolioClientProps) {
+export function PublicPortfolioClient({ ownerName, bio, entries }: PublicPortfolioClientProps) {
   const { usdToEur, loading: rateLoading } = useUsdToEur();
   const [cardsMap, setCardsMap] = useState<Map<string, NormalizedCard>>(new Map());
   const [query, setQuery] = useState("");
@@ -100,9 +101,15 @@ export function PublicPortfolioClient({ ownerName, entries }: PublicPortfolioCli
         }}>
           {ownerName}&apos;s Portfolio
         </h1>
-        <p className="hide-on-mobile" style={{ marginTop: "0.35rem", color: "var(--text-3)", fontFamily: "var(--font-mono)", fontSize: "0.78rem" }}>
-          Public collection snapshot
-        </p>
+        {bio ? (
+          <p style={{ marginTop: "0.6rem", maxWidth: 640, color: "var(--text-2)", fontSize: "0.9rem", lineHeight: 1.5, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>
+            {bio}
+          </p>
+        ) : (
+          <p className="hide-on-mobile" style={{ marginTop: "0.35rem", color: "var(--text-3)", fontFamily: "var(--font-mono)", fontSize: "0.78rem" }}>
+            Public collection snapshot
+          </p>
+        )}
       </div>
 
       <div className="portfolio-stats-grid">

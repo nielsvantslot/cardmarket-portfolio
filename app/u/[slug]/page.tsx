@@ -12,6 +12,7 @@ export default async function PublicPortfolioPage({ params }: { params: Promise<
       isPublic: true,
       name: true,
       username: true,
+      bio: true,
       portfolioCards: {
         select: {
           cardId: true,
@@ -42,5 +43,5 @@ export default async function PublicPortfolioPage({ params }: { params: Promise<
     addedAt: entry.createdAt.getTime(),
   }));
 
-  return <PublicPortfolioClient ownerName={user.name ?? user.username ?? "Collector"} entries={entries} />;
+  return <PublicPortfolioClient ownerName={user.name ?? user.username ?? "Collector"} bio={user.bio} entries={entries} />;
 }

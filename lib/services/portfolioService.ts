@@ -1,6 +1,7 @@
 import type {
   PortfolioEntry,
   PortfolioSnapshotPoint,
+  SealedInput,
   SealedProduct,
 } from '@/lib/types';
 
@@ -31,9 +32,9 @@ export interface PortfolioService {
   removeCard(cardId: string, gradingKey: string): Promise<{ removed: true }>;
   updateCardQuantity(cardId: string, gradingKey: string, quantity: number): Promise<{ entry?: PortfolioEntry }>;
   updateManualPriceOverride(cardId: string, gradingKey: string, manualPriceOverride: number | null): Promise<{ entry?: PortfolioEntry }>;
-  addSealedItem(item: Omit<SealedProduct, "id" | "addedAt">): Promise<{ item: SealedProduct }>;
+  addSealedItem(item: SealedInput): Promise<{ item: SealedProduct }>;
   removeSealedItem(id: string): Promise<{ removed: true }>;
-  updateSealedItem(id: string, patch: Partial<SealedProduct>): Promise<{ item: SealedProduct }>;
+  updateSealedItem(id: string, patch: Partial<SealedInput>): Promise<{ item: SealedProduct }>;
   submitSnapshot(snapshot: SnapshotInput): Promise<{ ok?: boolean; skipped?: boolean }>;
   getPortfolioHistory(): Promise<{ snapshots: PortfolioSnapshotPoint[] }>;
 }
@@ -87,7 +88,7 @@ export const portfolioService: PortfolioService = {
     });
   },
 
-  async addSealedItem(item: Omit<SealedProduct, "id" | "addedAt">) {
+  async addSealedItem(item: SealedInput) {
     return requestJson<{ item: SealedProduct }>("/api/portfolio/sealed", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -101,7 +102,7 @@ export const portfolioService: PortfolioService = {
     });
   },
 
-  async updateSealedItem(id: string, patch: Partial<SealedProduct>) {
+  async updateSealedItem(id: string, patch: Partial<SealedInput>) {
     return requestJson<{ item: SealedProduct }>(`/api/portfolio/sealed/${encodeURIComponent(id)}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },

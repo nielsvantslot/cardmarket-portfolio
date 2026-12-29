@@ -13,6 +13,8 @@ import {
   type PortfolioError,
   toPortfolioError,
 } from './portfolioError';
+import { createSaveQueue } from './saveQueue';
+import { createSealedMutations } from './sealedMutations';
 import {
   portfolioService,
   type PortfolioService,
@@ -33,9 +35,7 @@ export function usePortfolio(service: PortfolioService = portfolioService) {
   const [settled, setSettled] = useState(false);
   const [error, setError] = useState<PortfolioError | null>(null);
 
-  const cardMutations = useMemo(() => createCardMutations({
-    service,
-    setEntries,
+  const queue = useMemo(() => createSaveQueue({
     reload: async () => {
       const data = await service.getPortfolio();
       return () => {
@@ -44,11 +44,21 @@ export function usePortfolio(service: PortfolioService = portfolioService) {
         setError((prev) => (prev === "load" ? null : prev));
       };
     },
-    onSaved: () => setPortfolioMutationVersion((prev) => prev + 1),
     onSettledChange: setSettled,
     onError: (failed, cause) => setError(failed && toPortfolioError(failed, cause)),
   }), [service]);
-  const { refresh, addCard, addGradedCard, removeCard, updateQuantity, updateManualPriceOverride } = cardMutations;
+  const { refresh } = queue;
+
+  const cardMutations = useMemo(() => createCardMutations({
+    service,
+    queue,
+    setEntries,
+    onSaved: () => setPortfolioMutationVersion((prev) => prev + 1),
+  }), [queue, service]);
+  const sealedMutations = useMemo(
+    () => createSealedMutations({ service, queue, setSealedItems }),
+    [queue, service]
+  );
 
   // Load portfolio data once the user is confirmed, reset when logged out
   useEffect(() => {
@@ -69,24 +79,6 @@ export function usePortfolio(service: PortfolioService = portfolioService) {
     [entries]
   );
 
-  const addSealedItem = useCallback(async (item: Omit<SealedProduct, "id" | "addedAt">) => {
-    const data = await service.addSealedItem(item);
-
-    setSealedItems((prev) => [data.item, ...prev]);
-  }, [service]);
-
-  const removeSealedItem = useCallback(async (id: string) => {
-    await service.removeSealedItem(id);
-
-    setSealedItems((prev) => prev.filter((item) => item.id !== id));
-  }, [service]);
-
-  const updateSealedItem = useCallback(async (id: string, patch: Partial<SealedProduct>) => {
-    const data = await service.updateSealedItem(id, patch);
-
-    setSealedItems((prev) => prev.map((item) => (item.id === id ? data.item : item)));
-  }, [service]);
-
   const snapshotRecorder = useMemo(() => createSnapshotRecorder(service), [service]);
   const recordSnapshot = useCallback(
     (totals: Omit<SnapshotInput, "reason">) => snapshotRecorder.record(totals, portfolioMutationVersion),
@@ -100,15 +92,9 @@ export function usePortfolio(service: PortfolioService = portfolioService) {
     settled,
     error,
     dismissError,
-    addCard,
-    addGradedCard,
-    removeCard,
-    updateQuantity,
-    updateManualPriceOverride,
     hasCard,
-    addSealedItem,
-    removeSealedItem,
-    updateSealedItem,
+    ...cardMutations,
+    ...sealedMutations,
     recordSnapshot,
   };
 }

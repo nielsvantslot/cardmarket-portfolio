@@ -19,7 +19,7 @@ stubModule(require.resolve('next/navigation'), {
   notFound: () => { throw new Error('NOT_FOUND'); },
 });
 stubModule(require.resolve('../components/PublicPortfolioClient'), {
-  PublicPortfolioClient: ({ ownerName }: { ownerName: string }) => <h1>{ownerName}</h1>,
+  PublicPortfolioClient: (props: { ownerName: string }) => <pre>{JSON.stringify(props)}</pre>,
 });
 stubModule(require.resolve('../components/forms/forms.module.css'), {});
 stubModule(require.resolve('../lib/authContext'), { useAuth: () => ({ refreshAuth: async () => {} }) });
@@ -59,6 +59,20 @@ test('a private portfolio looks the same as one that does not exist', async () =
   user = { ...user, publicSlug: 'ash', isPublic: false };
   await assert.rejects(visit('ash'), /NOT_FOUND/);
   await assert.rejects(visit('nobody'), /NOT_FOUND/);
+});
+
+test('visitors get the bio', async () => {
+  user = { ...user, publicSlug: 'ash', isPublic: true, bio: 'Kanto only' };
+  assert.match(await visit('ash'), /Kanto only/);
+});
+
+test('a bio has a maximum length, because it is part of the login cookie', async () => {
+  assert.equal((await save({ bio: 'é'.repeat(300) })).status, 200);
+  const response = await save({ bio: 'x'.repeat(301) });
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /300 characters/);
+  assert.equal((await save({ bio: 5 })).status, 400);
+  assert.equal(user.bio, 'é'.repeat(300));
 });
 
 test('sharing can be turned on and off, keeping the URL', async () => {
