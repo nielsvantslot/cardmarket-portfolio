@@ -32,18 +32,17 @@ npm install
 npm run db:up
 ```
 
-3. Confirm `.env` values (already scaffolded for local dev):
+3. Create a `.env` file in the project root:
 
 ```env
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/card_portfolio?schema=public"
+DATABASE_URL="postgresql://postgres:postgres@localhost:5433/card_portfolio?schema=public"
 AUTH_SECRET="dev-only-change-me-before-production"
 ```
 
-4. Run Prisma migration + client generation:
+4. Apply the database migrations:
 
 ```bash
 npm run prisma:migrate
-npm run prisma:generate
 ```
 
 5. Start the app:
@@ -57,13 +56,14 @@ npm run dev
 - `npm run db:up` - start local Postgres
 - `npm run db:down` - stop local Postgres
 - `npm run prisma:migrate` - create/apply schema migrations
-- `npm run prisma:generate` - regenerate Prisma client
+- `npm run prisma:generate` - regenerate Prisma client (also runs after `npm install`)
 - `npm run prisma:studio` - open Prisma Studio
+- `npm test` - run the tests (Node 21 or newer)
 
 ## Notes
 
 - Session auth uses an httpOnly cookie signed with `AUTH_SECRET`.
-- Portfolio history snapshots are throttled server-side (6-hour cooldown) to avoid duplicate points.
+- Portfolio history gets at most one daily snapshot per 24 hours, plus one after each portfolio change.
 - For production, rotate `AUTH_SECRET` and use a managed Postgres instance.
 
 ## Vercel deployment
@@ -72,10 +72,6 @@ npm run dev
 2. In Vercel project settings, set environment variables:
 	- `DATABASE_URL`
 	- `AUTH_SECRET`
-3. Set Build Command to:
+3. Deploy. `vercel.json` sets the build command to `npm run vercel-build`, which generates the Prisma client, applies pending migrations and builds the app.
 
-```bash
-npm run vercel-build
-```
-
-This project also runs `prisma generate` automatically on `postinstall` to make sure the Prisma client is available in Vercel builds.
+Installing dependencies never touches the database. When hosting somewhere other than Vercel, run `npx prisma migrate deploy` as part of each deploy.
