@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import {
   createSessionCookie,
   requireSessionUser,
+  SESSION_USER_SELECT,
 } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { routeErrorResponse } from '@/lib/routeError';
@@ -12,6 +13,7 @@ interface ProfileBody {
   publicSlug?: string;
   name?: string;
   bio?: string;
+  isPublic?: boolean;
 }
 
 function normalizeSlug(value: string): string {
@@ -40,7 +42,7 @@ export async function GET() {
     const session = await requireSessionUser();
     const user = await prisma.user.findUnique({
       where: { id: session.id },
-      select: { id: true, email: true, name: true, username: true, publicSlug: true, bio: true },
+      select: SESSION_USER_SELECT,
     });
 
     if (!user) {
@@ -58,7 +60,7 @@ export async function PATCH(request: Request) {
     const session = await requireSessionUser();
     const body = (await request.json()) as ProfileBody;
 
-    const updates: { username?: string; publicSlug?: string; name?: string | null; bio?: string | null } = {};
+    const updates: { username?: string; publicSlug?: string; name?: string | null; bio?: string | null; isPublic?: boolean } = {};
 
     if (body.username !== undefined) {
       const username = body.username.trim();
@@ -84,11 +86,24 @@ export async function PATCH(request: Request) {
       updates.bio = body.bio.trim() || null;
     }
 
+    if (body.isPublic !== undefined) {
+      if (typeof body.isPublic !== "boolean") {
+        return NextResponse.json({ error: "isPublic must be true or false." }, { status: 400 });
+      }
+      if (body.isPublic && !updates.publicSlug) {
+        const current = await prisma.user.findUnique({ where: { id: session.id }, select: { publicSlug: true } });
+        if (!current?.publicSlug) {
+          return NextResponse.json({ error: "Choose a public URL to share your portfolio." }, { status: 400 });
+        }
+      }
+      updates.isPublic = body.isPublic;
+    }
+
     try {
       const user = await prisma.user.update({
         where: { id: session.id },
         data: updates,
-        select: { id: true, email: true, name: true, username: true, publicSlug: true, bio: true },
+        select: SESSION_USER_SELECT,
       });
 
       await createSessionCookie(user);

@@ -1,7 +1,10 @@
 import { redirect } from 'next/navigation';
 
 import { ProfileEditor } from '@/components/ProfileEditor';
-import { getSessionUser } from '@/lib/auth';
+import {
+  getSessionUser,
+  SESSION_USER_SELECT,
+} from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 
 export default async function SettingsPage() {
@@ -12,7 +15,7 @@ export default async function SettingsPage() {
 
   const user = await prisma.user.findUnique({
     where: { id: session.id },
-    select: { id: true, email: true, name: true, username: true, publicSlug: true, bio: true },
+    select: SESSION_USER_SELECT,
   });
 
   if (!user) {
@@ -24,7 +27,7 @@ export default async function SettingsPage() {
       mode="settings"
       initialUser={user}
       title="Account settings"
-      description="Update your profile, public URL, and sharing details."
+      description="Update your profile and choose who can see your portfolio."
     />
   );
 }

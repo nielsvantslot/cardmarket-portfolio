@@ -51,7 +51,8 @@ export function Header() {
   const isSetsActive = pathname === "/sets" || pathname.startsWith("/sets/");
   const isPortfolioActive = pathname === "/portfolio";
   const isSettingsActive = pathname === "/settings";
-  const isPublicPortfolioActive = user?.publicSlug ? pathname === `/u/${user.publicSlug}` : false;
+  const publicPortfolioHref = user?.isPublic && user.publicSlug ? `/u/${user.publicSlug}` : null;
+  const isPublicPortfolioActive = pathname === publicPortfolioHref;
 
   return (
     <header className={styles.header}>
@@ -202,7 +203,7 @@ export function Header() {
                       </div>
 
                       <MenuLink href="/settings" label="Settings" />
-                      {user.publicSlug && <MenuLink href={`/u/${user.publicSlug}`} label="Public Portfolio" />}
+                      {publicPortfolioHref && <MenuLink href={publicPortfolioHref} label="Public Portfolio" />}
                       <button
                         type="button"
                         onClick={() => void logout()}
@@ -294,8 +295,8 @@ export function Header() {
 
                 <div className={styles.mobileSheetLinks}>
                   <SheetLink href="/settings" label="Settings" active={isSettingsActive} onNavigate={() => setMobileAccountOpen(false)} />
-                  {user.publicSlug && (
-                    <SheetLink href={`/u/${user.publicSlug}`} label="Public Portfolio" active={isPublicPortfolioActive} onNavigate={() => setMobileAccountOpen(false)} />
+                  {publicPortfolioHref && (
+                    <SheetLink href={publicPortfolioHref} label="Public Portfolio" active={isPublicPortfolioActive} onNavigate={() => setMobileAccountOpen(false)} />
                   )}
                 </div>
 

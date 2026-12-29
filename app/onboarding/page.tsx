@@ -1,7 +1,10 @@
 import { redirect } from 'next/navigation';
 
 import { ProfileEditor } from '@/components/ProfileEditor';
-import { getSessionUser } from '@/lib/auth';
+import {
+  getSessionUser,
+  SESSION_USER_SELECT,
+} from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 
 export default async function OnboardingPage() {
@@ -12,14 +15,14 @@ export default async function OnboardingPage() {
 
   const user = await prisma.user.findUnique({
     where: { id: session.id },
-    select: { id: true, email: true, name: true, username: true, publicSlug: true, bio: true },
+    select: SESSION_USER_SELECT,
   });
 
   if (!user) {
     redirect("/login");
   }
 
-  if (user.username && user.publicSlug) {
+  if (user.username) {
     redirect("/portfolio");
   }
 
@@ -28,7 +31,7 @@ export default async function OnboardingPage() {
       mode="onboarding"
       initialUser={user}
       title="Set up your profile"
-      description="Choose a username and public portfolio URL before you continue."
+      description="Choose a username before you continue. Your portfolio is private unless you share it."
     />
   );
 }

@@ -14,7 +14,7 @@ const { PortfolioProvider } = require('../lib/portfolioContext') as typeof impor
 const { CardDetailPage } = require('../components/CardDetailPage') as typeof import('../components/CardDetailPage');
 
 const USER: AuthUser = {
-  id: 'user-1', email: 'test@example.com', name: null, username: null, publicSlug: null, bio: null,
+  id: 'user-1', email: 'test@example.com', name: null, username: null, publicSlug: null, bio: null, isPublic: false,
 };
 
 function renderPage(user: AuthUser | null) {

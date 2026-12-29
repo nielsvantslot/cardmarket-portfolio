@@ -7,6 +7,7 @@ export interface ProfileUpdateInput {
   username?: string;
   publicSlug?: string;
   bio?: string;
+  isPublic?: boolean;
 }
 
 export interface AccountService {

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useEffect,
   useMemo,
   useState,
 } from 'react';
@@ -35,12 +36,17 @@ export function ProfileEditor({ mode, initialUser, title, description }: Profile
   const [name, setName] = useState(initialUser.name ?? "");
   const [username, setUsername] = useState(initialUser.username ?? "");
   const [publicSlug, setPublicSlug] = useState(initialUser.publicSlug ?? "");
+  const [isPublic, setIsPublic] = useState(initialUser.isPublic);
   const [bio, setBio] = useState(initialUser.bio ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  // Set after mount: the server doesn't know the origin.
+  const [origin, setOrigin] = useState("");
+  useEffect(() => setOrigin(window.location.origin), []);
+
   const previewUrl = useMemo(() => {
     const slug = normalizeSlug(publicSlug);
     if (!slug) return "";
@@ -54,7 +60,14 @@ export function ProfileEditor({ mode, initialUser, title, description }: Profile
     setLoading(true);
 
     try {
-      await accountService.updateProfile({ name, username, publicSlug, bio });
+      await accountService.updateProfile({
+        name,
+        username,
+        bio,
+        isPublic,
+        // Left alone while private, so turning sharing back on restores the same URL.
+        ...(isPublic && { publicSlug }),
+      });
 
       await refreshAuth();
       setSaved(true);
@@ -73,7 +86,8 @@ export function ProfileEditor({ mode, initialUser, title, description }: Profile
     if (!previewUrl) return;
     try {
       await navigator.clipboard.writeText(previewUrl);
-      setSaved(true);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     } catch {}
   }
 
@@ -106,16 +120,33 @@ export function ProfileEditor({ mode, initialUser, title, description }: Profile
         required
       />
 
-      <label className={styles.formLabel}>Public URL</label>
-      <input
-        value={publicSlug}
-        onChange={(e) => setPublicSlug(e.target.value)}
-        className={styles.formInput}
-        placeholder="e.g. cardhunter"
-        required
-      />
+      <label style={{ display: "flex", alignItems: "flex-start", gap: "0.6rem", cursor: "pointer" }}>
+        <input
+          type="checkbox"
+          checked={isPublic}
+          onChange={(e) => setIsPublic(e.target.checked)}
+          style={{ marginTop: "0.2rem" }}
+        />
+        <span>
+          <span style={{ display: "block", fontSize: "0.875rem", fontWeight: 600 }}>Share my portfolio</span>
+          <span style={{ display: "block", color: "var(--text-2)", fontSize: "0.78rem", lineHeight: 1.4 }}>
+            Anyone with the link can see your cards, quantities and prices.
+          </span>
+        </span>
+      </label>
 
-      {previewUrl && (
+      {isPublic && <label className={styles.formLabel}>Public URL</label>}
+      {isPublic && (
+        <input
+          value={publicSlug}
+          onChange={(e) => setPublicSlug(e.target.value)}
+          className={styles.formInput}
+          placeholder="e.g. cardhunter"
+          required
+        />
+      )}
+
+      {isPublic && previewUrl && (
         <div style={{
           fontSize: "0.76rem",
           fontFamily: "var(--font-mono)",
@@ -138,7 +169,7 @@ export function ProfileEditor({ mode, initialUser, title, description }: Profile
             color: "var(--text)",
             cursor: "pointer",
             fontSize: "0.75rem",
-          }}>Copy</button>
+          }}>{copied ? "Copied" : "Copy"}</button>
         </div>
       )}
 

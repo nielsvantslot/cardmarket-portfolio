@@ -1,8 +1,19 @@
 import bcrypt from 'bcryptjs';
 import { NextResponse } from 'next/server';
 
-import { createSessionCookie } from '@/lib/auth';
+import {
+  createSessionCookie,
+  SESSION_USER_SELECT,
+} from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import {
+  clientIp,
+  countAttempt,
+  tooManyAttemptsResponse,
+} from '@/lib/rateLimit';
+
+const HOUR_MS = 60 * 60 * 1000;
+const MAX_SIGNUPS_PER_IP_PER_HOUR = 5;
 
 interface RegisterBody {
   email?: string;
@@ -26,6 +37,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Password must be at least 8 characters." }, { status: 400 });
   }
 
+  // Emails that already have an account count too, so they can't be probed without limit.
+  const { count, retryAfterSeconds } = await countAttempt(HOUR_MS, "register", clientIp(request));
+  if (count > MAX_SIGNUPS_PER_IP_PER_HOUR) {
+    return tooManyAttemptsResponse("sign-up", retryAfterSeconds);
+  }
+
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
     return NextResponse.json({ error: "An account with this email already exists." }, { status: 409 });
@@ -39,7 +56,7 @@ export async function POST(request: Request) {
       passwordHash,
       name: null,
     },
-    select: { id: true, email: true, name: true, username: true, publicSlug: true, bio: true },
+    select: SESSION_USER_SELECT,
   });
 
   await createSessionCookie(user);

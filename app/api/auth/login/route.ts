@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server';
 import { createSessionCookie } from '@/lib/auth';
 import { startLoginAttempt } from '@/lib/loginLimit';
 import { prisma } from '@/lib/prisma';
+import { tooManyAttemptsResponse } from '@/lib/rateLimit';
 
 interface LoginBody {
   email?: string;
@@ -17,11 +18,7 @@ export async function POST(request: Request) {
 
   const attempt = await startLoginAttempt(request, email);
   if (!attempt.allowed) {
-    const minutes = Math.ceil(attempt.retryAfterSeconds / 60);
-    return NextResponse.json(
-      { error: `Too many login attempts. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.` },
-      { status: 429, headers: { "Retry-After": String(attempt.retryAfterSeconds) } },
-    );
+    return tooManyAttemptsResponse("login", attempt.retryAfterSeconds);
   }
 
   const user = await prisma.user.findUnique({ where: { email } });
@@ -43,6 +40,7 @@ export async function POST(request: Request) {
     username: user.username,
     publicSlug: user.publicSlug,
     bio: user.bio,
+    isPublic: user.isPublic,
   };
   await createSessionCookie(sessionUser);
 

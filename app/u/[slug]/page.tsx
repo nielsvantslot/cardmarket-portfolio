@@ -9,6 +9,7 @@ export default async function PublicPortfolioPage({ params }: { params: Promise<
   const user = await prisma.user.findUnique({
     where: { publicSlug: slug.toLowerCase() },
     select: {
+      isPublic: true,
       name: true,
       username: true,
       portfolioCards: {
@@ -26,7 +27,8 @@ export default async function PublicPortfolioPage({ params }: { params: Promise<
     },
   });
 
-  if (!user) {
+  // A private portfolio looks the same as one that doesn't exist.
+  if (!user?.isPublic) {
     notFound();
   }
 

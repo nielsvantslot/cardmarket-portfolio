@@ -78,7 +78,7 @@ async function addPsa10(manualPriceOverride: number | null) {
 }
 
 before(() => createSessionCookie({
-  id: 'user-1', email: 'test@example.com', name: null, username: null, publicSlug: null, bio: null,
+  id: 'user-1', email: 'test@example.com', name: null, username: null, publicSlug: null, bio: null, isPublic: false,
 }));
 
 beforeEach(() => {

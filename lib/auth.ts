@@ -14,7 +14,19 @@ export interface SessionUser {
   username: string | null;
   publicSlug: string | null;
   bio: string | null;
+  isPublic: boolean;
 }
+
+/** The user columns that make up a SessionUser. */
+export const SESSION_USER_SELECT = {
+  id: true,
+  email: true,
+  name: true,
+  username: true,
+  publicSlug: true,
+  bio: true,
+  isPublic: true,
+} as const;
 
 function authSecretKey() {
   const secret = process.env.AUTH_SECRET;
@@ -32,6 +44,7 @@ export async function createSessionCookie(user: SessionUser) {
     username: user.username,
     publicSlug: user.publicSlug,
     bio: user.bio,
+    isPublic: user.isPublic,
   })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
@@ -70,6 +83,8 @@ export async function getSessionUser(): Promise<SessionUser | null> {
       username: payload.username ? String(payload.username) : null,
       publicSlug: payload.publicSlug ? String(payload.publicSlug) : null,
       bio: payload.bio ? String(payload.bio) : null,
+      // Sessions from before this setting existed: every portfolio with a URL was public.
+      isPublic: payload.isPublic === undefined ? Boolean(payload.publicSlug) : payload.isPublic === true,
     };
   } catch {
     return null;

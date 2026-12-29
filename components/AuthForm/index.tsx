@@ -48,7 +48,7 @@ export function AuthForm({ mode }: AuthFormProps) {
         ? authService.register(email, password)
         : authService.login(email, password));
 
-      const needsOnboarding = !data.user?.username || !data.user?.publicSlug;
+      const needsOnboarding = !data.user?.username;
       router.push(isRegister || needsOnboarding ? "/onboarding" : "/portfolio");
       router.refresh();
     } catch (err) {

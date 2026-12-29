@@ -3,6 +3,7 @@ import { beforeEach, test } from 'node:test';
 
 import bcrypt from 'bcryptjs';
 
+import { fakeRateLimit } from './helpers/fakeRateLimit';
 import { stubModule } from './helpers/stubModule';
 
 process.env.AUTH_SECRET = 'test-secret';
@@ -13,9 +14,8 @@ const PASSWORD = 'correct horse';
 const passwordHash = bcrypt.hashSync(PASSWORD, 4);
 const EMAILS = ['ash@example.com', 'misty@example.com'];
 
-interface Counter { key: string; count: number; expiresAt: Date }
-
-let counters: Map<string, Counter>;
+const rateLimit = fakeRateLimit();
+const { counters } = rateLimit;
 let passwordChecks: number;
 
 (globalThis as unknown as { prisma: unknown }).prisma = {
@@ -27,23 +27,7 @@ let passwordChecks: number;
         : null;
     },
   },
-  rateLimit: {
-    upsert: async ({ where, create }: { where: { key: string }; create: Counter }) => {
-      const existing = counters.get(where.key);
-      const next = existing ? { ...existing, count: existing.count + 1 } : create;
-      counters.set(where.key, next);
-      return next;
-    },
-    updateMany: async ({ where, data }: { where: { key: string }; data: { count: { decrement: number } } }) => {
-      const existing = counters.get(where.key);
-      if (existing) counters.set(where.key, { ...existing, count: existing.count - data.count.decrement });
-    },
-    deleteMany: async ({ where }: { where: { key?: string; expiresAt?: { lt: Date } } }) => {
-      for (const [key, counter] of counters) {
-        if (key === where.key || (where.expiresAt && counter.expiresAt < where.expiresAt.lt)) counters.delete(key);
-      }
-    },
-  },
+  rateLimit: rateLimit.model,
 };
 
 const { POST } = require('../app/api/auth/login/route') as typeof import('../app/api/auth/login/route');
@@ -63,7 +47,7 @@ async function fail(times: number, options?: Parameters<typeof login>[1]) {
 }
 
 beforeEach((t) => {
-  counters = new Map();
+  counters.clear();
   passwordChecks = 0;
   if ('mock' in t) t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 0, 1, 12, 0) });
 });

@@ -54,7 +54,7 @@ export default function PortfolioPage() {
     );
   }
 
-  if (!user.username || !user.publicSlug) {
+  if (!user.username) {
     return (
       <div style={{
         border: "1px dashed var(--border)",
@@ -68,7 +68,7 @@ export default function PortfolioPage() {
       }}>
         <h1 style={{ margin: 0, fontSize: "1.6rem", letterSpacing: "-0.04em" }}>Complete your setup</h1>
         <p className="hide-on-mobile" style={{ margin: 0, color: "var(--text-3)", fontFamily: "var(--font-mono)", fontSize: "0.8rem" }}>
-          Pick your username and public URL to finish onboarding.
+          Pick your username to finish onboarding.
         </p>
         <Link href="/onboarding" style={{
           padding: "0.5rem 1rem",

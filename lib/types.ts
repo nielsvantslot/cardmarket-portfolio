@@ -111,6 +111,7 @@ export interface AuthUser {
   username: string | null;
   publicSlug: string | null;
   bio: string | null;
+  isPublic: boolean;
 }
 
 export interface PortfolioSnapshotPoint {

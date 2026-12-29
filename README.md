@@ -64,6 +64,8 @@ npm run dev
 
 - Session auth uses an httpOnly cookie signed with `AUTH_SECRET`.
 - Login allows 5 attempts per email and IP address, and 50 failed attempts per IP address, every 15 minutes. The IP comes from `X-Forwarded-For`, which Vercel sets; on another host, make sure the proxy overwrites it.
+- Registration allows 5 attempts per IP address every hour.
+- Portfolios are private until the owner turns on sharing in the settings.
 - Portfolio history gets a point when the number of cards or a price you set changes, and otherwise at most one per 24 hours. Points are added when the portfolio page is open.
 - For production, rotate `AUTH_SECRET` and use a managed Postgres instance.
 
