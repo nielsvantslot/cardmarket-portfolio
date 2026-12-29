@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { requireSessionUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { routeErrorResponse } from '@/lib/routeError';
 
 export async function GET() {
   try {
@@ -26,7 +27,7 @@ export async function GET() {
         createdAt: item.createdAt.toISOString(),
       })),
     });
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  } catch (error) {
+    return routeErrorResponse("GET /api/portfolio/history", error);
   }
 }

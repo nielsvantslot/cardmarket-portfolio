@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { requireSessionUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { routeErrorResponse } from '@/lib/routeError';
 
 interface SnapshotBody {
   totalValue?: number;
@@ -11,8 +12,29 @@ interface SnapshotBody {
 }
 
 const DAILY_SNAPSHOT_COOLDOWN_MS = 1000 * 60 * 60 * 24;
-const MUTATION_DUPLICATE_WINDOW_MS = 1000 * 60;
 const VALUE_EPSILON = 0.0001;
+
+interface Totals {
+  totalValue: number;
+  totalCards: number;
+  uniqueCards: number;
+}
+
+function shouldRecord(
+  reason: "daily" | "portfolio-change",
+  next: Totals,
+  latest: (Totals & { createdAt: Date }) | null,
+): boolean {
+  // History starts with the first card.
+  if (!latest) return next.totalCards > 0;
+
+  // Also catches edits from a visit that never opened the portfolio page.
+  if (latest.totalCards !== next.totalCards || latest.uniqueCards !== next.uniqueCards) return true;
+  if (next.totalCards === 0) return false;
+
+  if (reason === "portfolio-change") return Math.abs(latest.totalValue - next.totalValue) >= VALUE_EPSILON;
+  return Date.now() - latest.createdAt.getTime() >= DAILY_SNAPSHOT_COOLDOWN_MS;
+}
 
 export async function POST(request: Request) {
   try {
@@ -39,22 +61,7 @@ export async function POST(request: Request) {
       },
     });
 
-    if (
-      reason === "daily"
-      && latest
-      && Date.now() - latest.createdAt.getTime() < DAILY_SNAPSHOT_COOLDOWN_MS
-    ) {
-      return NextResponse.json({ skipped: true });
-    }
-
-    if (
-      reason === "portfolio-change"
-      && latest
-      && Date.now() - latest.createdAt.getTime() < MUTATION_DUPLICATE_WINDOW_MS
-      && Math.abs(latest.totalValue - totalValue) < VALUE_EPSILON
-      && latest.totalCards === totalCards
-      && latest.uniqueCards === uniqueCards
-    ) {
+    if (!shouldRecord(reason, { totalValue, totalCards, uniqueCards }, latest)) {
       return NextResponse.json({ skipped: true });
     }
 
@@ -68,7 +75,7 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ ok: true });
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  } catch (error) {
+    return routeErrorResponse("POST /api/portfolio/snapshot", error);
   }
 }

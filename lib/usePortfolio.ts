@@ -16,7 +16,9 @@ import {
 import {
   portfolioService,
   type PortfolioService,
+  type SnapshotInput,
 } from './services/portfolioService';
+import { createSnapshotRecorder } from './snapshotRecorder';
 import type {
   PortfolioEntry,
   SealedProduct,
@@ -85,14 +87,11 @@ export function usePortfolio(service: PortfolioService = portfolioService) {
     setSealedItems((prev) => prev.map((item) => (item.id === id ? data.item : item)));
   }, [service]);
 
-  const submitSnapshot = useCallback(async (snapshot: {
-    totalValue: number;
-    totalCards: number;
-    uniqueCards: number;
-    reason?: "daily" | "portfolio-change";
-  }) => {
-    await service.submitSnapshot(snapshot);
-  }, [service]);
+  const snapshotRecorder = useMemo(() => createSnapshotRecorder(service), [service]);
+  const recordSnapshot = useCallback(
+    (totals: Omit<SnapshotInput, "reason">) => snapshotRecorder.record(totals, portfolioMutationVersion),
+    [portfolioMutationVersion, snapshotRecorder]
+  );
 
   return {
     entries,
@@ -107,10 +106,9 @@ export function usePortfolio(service: PortfolioService = portfolioService) {
     updateQuantity,
     updateManualPriceOverride,
     hasCard,
-    portfolioMutationVersion,
     addSealedItem,
     removeSealedItem,
     updateSealedItem,
-    submitSnapshot,
+    recordSnapshot,
   };
 }

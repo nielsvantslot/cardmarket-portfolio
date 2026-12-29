@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
@@ -12,16 +14,13 @@ import { CardItem } from '@/components/CardItem';
 import { PortfolioHistoryChart } from '@/components/PortfolioHistoryChart';
 import { SearchField } from '@/components/ui/SearchField';
 import { StatCard } from '@/components/ui/StatCard';
-import {
-  getCards,
-  normalizeCard,
-} from '@/lib/api';
 import { usePortfolioContext } from '@/lib/portfolioContext';
 import { portfolioService } from '@/lib/services/portfolioService';
 import type {
   NormalizedCard,
   PortfolioSnapshotPoint,
 } from '@/lib/types';
+import { usePortfolioCards } from '@/lib/usePortfolioCards';
 import { useUsdToEur } from '@/lib/useUsdToEur';
 import {
   lotValueEur,
@@ -38,13 +37,12 @@ export function PortfolioList() {
     settled,
     removeCard,
     updateQuantity,
-    submitSnapshot,
-    portfolioMutationVersion,
+    recordSnapshot,
   } = usePortfolioContext();
   const { usdToEur, loading: rateLoading } = useUsdToEur();
-  const [cards, setCards] = useState<Map<string, NormalizedCard>>(new Map());
+  const { cards, failedIds, loading } = usePortfolioCards(entries);
   const [history, setHistory] = useState<PortfolioSnapshotPoint[]>([]);
-  const [loading, setLoading] = useState(false);
+  const latestHistoryRequestRef = useRef(0);
   const [query, setQuery] = useState("");
   const [dayBucket, setDayBucket] = useState(() => Math.floor(Date.now() / ONE_DAY_MS));
 
@@ -56,57 +54,39 @@ export function PortfolioList() {
     return () => window.clearInterval(interval);
   }, []);
 
-  useEffect(() => {
-    if (!hydrated) return;
-
-    portfolioService.getPortfolioHistory()
-      .then((data) => {
-        setHistory(data.snapshots ?? []);
-      })
-      .catch(() => setHistory([]));
-  }, [hydrated]);
-
-  useEffect(() => {
-    if (!hydrated || entries.length === 0) {
-      setCards(new Map());
-      return;
+  const loadHistory = useCallback(async () => {
+    const requestId = ++latestHistoryRequestRef.current;
+    try {
+      const data = await portfolioService.getPortfolioHistory();
+      if (requestId === latestHistoryRequestRef.current) setHistory(data.snapshots ?? []);
+    } catch {
+      // Keep showing the history that was already loaded.
     }
+  }, []);
 
-    const missing = Array.from(new Set(entries
-      .map((e) => e.cardId)
-      .filter((id) => !cards.has(id))));
-
-    if (missing.length === 0) return;
-
-    setLoading(true);
-    getCards(missing).then((fetched) => {
-      setCards((prev) => {
-        const next = new Map(prev);
-        fetched.forEach((card, id) => {
-          next.set(id, normalizeCard(card));
-        });
-        return next;
-      });
-      setLoading(false);
-    });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entries, hydrated]);
+  useEffect(() => {
+    if (hydrated) void loadHistory();
+  }, [hydrated, loadHistory]);
 
   const lotRows = useMemo(() => {
     return entries
       .map((entry) => ({
         entry,
-        card: cards.get(entry.cardId),
+        // Show cards that failed to load by id, so they can still be managed.
+        card: cards.get(entry.cardId)
+          ?? (failedIds.includes(entry.cardId)
+            ? { id: entry.cardId, name: entry.cardId, price: null, currency: null }
+            : undefined),
       }))
       .filter((row): row is { entry: typeof entries[number]; card: NormalizedCard } => Boolean(row.card));
-  }, [cards, entries]);
+  }, [cards, entries, failedIds]);
 
   const totalCards = entries.reduce((sum, e) => sum + e.quantity, 0);
   const uniqueCards = entries.length;
 
   const { totalValue, pricedLots, unconvertedLots } = summarizeValue(entries, cards, usdToEur);
 
-  const allCardsLoaded = entries.length === 0 || entries.every((entry) => cards.has(entry.cardId));
+  const allCardsLoaded = entries.every((entry) => cards.has(entry.cardId));
   // Never record a total that is unsaved, or missing cards or unconverted dollar prices.
   const totalIsComplete = settled && allCardsLoaded && unconvertedLots === 0;
 
@@ -140,35 +120,13 @@ export function PortfolioList() {
   }, [lotRows, query, usdToEur]);
 
   useEffect(() => {
-    if (!hydrated || entries.length === 0 || portfolioMutationVersion === 0 || !totalIsComplete) return;
+    if (!hydrated || !totalIsComplete) return;
 
-    void submitSnapshot({
-      totalValue,
-      totalCards,
-      uniqueCards,
-      reason: "portfolio-change",
+    // The server decides whether these totals add a point. dayBucket rechecks when a new day starts.
+    void recordSnapshot({ totalValue, totalCards, uniqueCards }).then((added) => {
+      if (added) void loadHistory();
     });
-  }, [
-    totalIsComplete,
-    entries.length,
-    hydrated,
-    portfolioMutationVersion,
-    submitSnapshot,
-    totalCards,
-    totalValue,
-    uniqueCards,
-  ]);
-
-  useEffect(() => {
-    if (!hydrated || entries.length === 0 || !totalIsComplete) return;
-
-    void submitSnapshot({
-      totalValue,
-      totalCards,
-      uniqueCards,
-      reason: "daily",
-    });
-  }, [totalIsComplete, dayBucket, entries.length, hydrated, submitSnapshot, totalCards, totalValue, uniqueCards]);
+  }, [dayBucket, hydrated, loadHistory, recordSnapshot, totalCards, totalIsComplete, totalValue, uniqueCards]);
 
   if (!hydrated) {
     return (
@@ -285,6 +243,12 @@ export function PortfolioList() {
           fontSize: "0.8rem",
         }}>
           loading card details…
+        </div>
+      )}
+
+      {failedIds.length > 0 && (
+        <div role="status" style={{ color: "var(--text-3)", fontFamily: "var(--font-mono)", fontSize: "0.75rem" }}>
+          {failedIds.length} {failedIds.length === 1 ? "card" : "cards"} couldn&apos;t be loaded. Retrying automatically; value history is paused until then.
         </div>
       )}
 

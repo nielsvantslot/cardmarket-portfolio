@@ -332,20 +332,44 @@ export async function getCard(id: string): Promise<CardFull | null> {
   return apiFetch<CardFull>(`/cards/${id}`);
 }
 
-export async function getCards(ids: string[]): Promise<Map<string, CardFull>> {
-  const map = new Map<string, CardFull>();
+export interface LoadedCards {
+  cards: Map<string, CardFull>;
+  /** Cards TCGdex doesn't have. Any other card missing from `cards` failed to load. */
+  notFound: Set<string>;
+}
+
+async function fetchCard(id: string): Promise<CardFull | "not-found" | null> {
+  try {
+    // Some ids contain characters that need encoding, such as "exu-%3F".
+    const res = await fetch(`${BASE_URL}/cards/${encodeURIComponent(id)}`, {
+      next: { revalidate: 3600 },
+    });
+    if (res.status === 404) return "not-found";
+    if (!res.ok) return null;
+    return (await res.json()) as CardFull;
+  } catch {
+    return null;
+  }
+}
+
+export async function loadCards(ids: string[]): Promise<LoadedCards> {
+  const cards = new Map<string, CardFull>();
+  const notFound = new Set<string>();
 
   for (let i = 0; i < ids.length; i += CARD_DETAIL_BATCH_SIZE) {
     const batch = ids.slice(i, i + CARD_DETAIL_BATCH_SIZE);
-    const results = await Promise.allSettled(batch.map((id) => getCard(id)));
+    const results = await Promise.all(batch.map(fetchCard));
     results.forEach((result, batchIndex) => {
-      if (result.status === "fulfilled" && result.value) {
-        map.set(batch[batchIndex], result.value);
-      }
+      if (result === "not-found") notFound.add(batch[batchIndex]);
+      else if (result) cards.set(batch[batchIndex], result);
     });
   }
 
-  return map;
+  return { cards, notFound };
+}
+
+export async function getCards(ids: string[]): Promise<Map<string, CardFull>> {
+  return (await loadCards(ids)).cards;
 }
 
 // ── Price extraction ──────────────────────────────────────────────────────────
