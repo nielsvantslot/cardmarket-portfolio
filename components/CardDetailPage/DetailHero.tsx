@@ -1,5 +1,4 @@
-import Image from 'next/image';
-
+import { CardImage } from '@/components/CardImage';
 import type { NormalizedCard } from '@/lib/types';
 
 interface DetailHeroProps {
@@ -22,13 +21,16 @@ export function DetailHero({ card, cardId, loadingCard }: DetailHeroProps) {
       }}
     >
       <div style={{ position: 'relative', borderRadius: 10, overflow: 'hidden', background: 'var(--bg-3)', aspectRatio: '2.5/3.5' }}>
-        {card?.image ? (
-          <Image src={card.image} alt={card.name} fill unoptimized style={{ objectFit: 'contain', padding: '0.35rem' }} />
-        ) : (
-          <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-3)', fontSize: '0.7rem', fontFamily: 'var(--font-mono)' }}>
-            NO IMAGE
-          </div>
-        )}
+        <CardImage
+          src={card?.image}
+          alt={card?.name ?? cardId}
+          style={{ objectFit: 'contain', padding: '0.35rem' }}
+          fallback={
+            <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-3)', fontSize: '0.7rem', fontFamily: 'var(--font-mono)' }}>
+              NO IMAGE
+            </div>
+          }
+        />
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', minWidth: 0 }}>

@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from 'react';
 
-import Image from 'next/image';
+import { CardImage } from '@/components/CardImage';
 
 interface CardImagePaneProps {
   image?: string;
@@ -107,31 +107,23 @@ export function CardImagePane({ image, name, price, currency, graded = false, gr
           />
 
           <div style={{ position: "absolute", top: 18, right: 0, bottom: 0, left: 0 }}>
-            {image ? (
-              <Image
-                src={image}
-                alt={name}
-                fill
-                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-                style={{ objectFit: "contain", objectPosition: "center bottom", padding: "0.4rem" }}
-                unoptimized
-              />
-            ) : (
-              <NoImage color="#8390aa" />
-            )}
+            <CardImage
+              src={image}
+              alt={name}
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+              style={{ objectFit: "contain", objectPosition: "center bottom", padding: "0.4rem" }}
+              fallback={<NoImage color="#8390aa" />}
+            />
           </div>
         </div>
-      ) : image ? (
-        <Image
+      ) : (
+        <CardImage
           src={image}
           alt={name}
-          fill
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
           style={{ objectFit: "contain", objectPosition: "center bottom", padding: "0.5rem" }}
-          unoptimized
+          fallback={<NoImage color="var(--text-3)" />}
         />
-      ) : (
-        <NoImage color="var(--text-3)" />
       )}
 
       {price != null && (

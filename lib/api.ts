@@ -1,3 +1,4 @@
+import { cardImageUrl } from './cardImage';
 import type {
   CardBrief,
   CardFull,
@@ -240,7 +241,7 @@ function briefToNormalized(card: CardBrief): NormalizedCard {
   return {
     id: card.id,
     name: card.name,
-    image: card.image ? `${card.image}/low.webp` : undefined,
+    image: cardImageUrl(card),
     localId: card.localId,
     setName: undefined,
     setId: undefined,
@@ -417,7 +418,7 @@ export function normalizeCard(card: CardFull): NormalizedCard {
   return {
     id: card.id,
     name: card.name,
-    image: card.image ? `${card.image}/low.webp` : undefined,
+    image: cardImageUrl(card),
     setName: card.set?.name,
     setId: card.set?.id,
     localId: card.localId,
