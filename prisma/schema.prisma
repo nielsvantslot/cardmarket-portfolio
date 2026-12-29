@@ -72,3 +72,12 @@ model PortfolioSnapshot {
 
   @@index([userId, createdAt])
 }
+
+// Short-lived counters that limit login attempts. Keys are hashed.
+model RateLimit {
+  key       String   @id
+  count     Int
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
