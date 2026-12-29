@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { requireSessionUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { routeErrorResponse } from '@/lib/routeError';
 import type { SealedProduct } from '@/lib/types';
 
 type NewSealedInput = Omit<SealedProduct, "id" | "addedAt">;
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
         addedAt: created.createdAt.getTime(),
       },
     });
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  } catch (error) {
+    return routeErrorResponse("POST /api/portfolio/sealed", error);
   }
 }

@@ -21,6 +21,7 @@ import type {
 } from '@/lib/types';
 import { useUsdToEur } from '@/lib/useUsdToEur';
 import {
+  formatEur,
   lotValueEur,
   summarizeValue,
 } from '@/lib/valuation';
@@ -107,7 +108,7 @@ export function PublicPortfolioClient({ ownerName, entries }: PublicPortfolioCli
       <div className="portfolio-stats-grid">
         <StatCard label="Total Cards" value={String(totalCards)} />
         <StatCard label="Unique Cards" value={String(uniqueCardCount)} />
-        <StatCard label="Portfolio Value €" value={totalValue > 0 ? `~${totalValue.toFixed(2)}` : "—"} accent />
+        <StatCard label="Portfolio Value" value={totalValue > 0 ? formatEur(totalValue) : "—"} accent />
       </div>
 
       {!rateLoading && unconvertedLots > 0 && (

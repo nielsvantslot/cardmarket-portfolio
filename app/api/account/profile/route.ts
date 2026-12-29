@@ -5,6 +5,7 @@ import {
   requireSessionUser,
 } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { routeErrorResponse } from '@/lib/routeError';
 
 interface ProfileBody {
   username?: string;
@@ -30,6 +31,10 @@ function validatePublicSlug(value: string): boolean {
   return /^[a-z0-9-]{3,32}$/.test(value);
 }
 
+function isUniqueConstraintError(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "P2002";
+}
+
 export async function GET() {
   try {
     const session = await requireSessionUser();
@@ -43,8 +48,8 @@ export async function GET() {
     }
 
     return NextResponse.json({ user });
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  } catch (error) {
+    return routeErrorResponse("GET /api/account/profile", error);
   }
 }
 
@@ -88,10 +93,11 @@ export async function PATCH(request: Request) {
 
       await createSessionCookie(user);
       return NextResponse.json({ user });
-    } catch {
+    } catch (error) {
+      if (!isUniqueConstraintError(error)) throw error;
       return NextResponse.json({ error: "Username or public URL is already in use." }, { status: 409 });
     }
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  } catch (error) {
+    return routeErrorResponse("PATCH /api/account/profile", error);
   }
 }

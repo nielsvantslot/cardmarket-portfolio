@@ -14,6 +14,7 @@ import {
   SearchError,
   SearchResultCount,
 } from '@/components/search/SearchMeta';
+import { SearchResultItem } from '@/components/search/SearchResultItem';
 import { useDebouncedValue } from '@/components/search/useDebouncedValue';
 import { useFeaturedCards } from '@/components/search/useFeaturedCards';
 import { useSearchResults } from '@/components/search/useSearchResults';
@@ -30,7 +31,7 @@ export function SearchClient() {
   const { visibleCount, hasMoreToShow, sentinelRef } = useVisibleCount({
     initialCount: INITIAL_RENDER_COUNT,
     chunkSize: LOAD_MORE_COUNT,
-    totalCount: FEATURED_POOL_SIZE,
+    totalCount: isSearchMode ? results.length : FEATURED_POOL_SIZE,
     resetKey: debouncedQuery,
   });
 
@@ -68,17 +69,23 @@ export function SearchClient() {
         />
       )}
 
-      {isSearchMode && !error && (
+      {isSearchMode && !error && visibleResults.length === 0 && (
         <CardList
-          cards={visibleResults}
-          mode="search"
-          animateItems={false}
+          cards={[]}
           emptyMessage={
             isSearching
               ? 'Searching...'
               : `No cards found for "${debouncedQuery}"`
           }
         />
+      )}
+
+      {isSearchMode && !error && visibleResults.length > 0 && (
+        <div className="card-grid">
+          {visibleResults.map((result) => (
+            <SearchResultItem key={result.id} result={result} />
+          ))}
+        </div>
       )}
 
       {hasMoreToShow && <div ref={sentinelRef} style={{ height: 1 }} />}

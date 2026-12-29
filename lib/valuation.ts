@@ -15,13 +15,17 @@ export function lotValueEur(
   return usdToEur == null ? null : value * usdToEur;
 }
 
+export function formatEur(value: number): string {
+  return `€${value.toFixed(2)}`;
+}
+
 export function summarizeValue(
   entries: PortfolioEntry[],
   cards: Map<string, NormalizedCard>,
   usdToEur: number | null,
 ) {
   let totalValue = 0;
-  let pricedLots = 0;
+  let pricedCopies = 0;
   let unconvertedLots = 0;
 
   for (const entry of entries) {
@@ -29,11 +33,11 @@ export function summarizeValue(
     const value = lotValueEur(entry, card, usdToEur);
     if (value != null) {
       totalValue += value;
-      pricedLots += 1;
+      pricedCopies += entry.quantity;
     } else if ((entry.manualPriceOverride ?? card?.price) != null) {
       unconvertedLots += 1;
     }
   }
 
-  return { totalValue, pricedLots, unconvertedLots };
+  return { totalValue, pricedCopies, unconvertedLots };
 }

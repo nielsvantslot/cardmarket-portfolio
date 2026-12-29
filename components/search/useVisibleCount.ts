@@ -57,7 +57,9 @@ export function useVisibleCount({
         if (entries[0]?.isIntersecting) {
           setVisibleCount((prev) => {
             // Avoid eager preloading on mount when the sentinel starts in view.
-            if (!hasUserScrolled && prev <= initialCount) {
+            // A page too short to scroll has to load more by itself, though.
+            const canScroll = document.documentElement.scrollHeight > window.innerHeight;
+            if (canScroll && !hasUserScrolled && prev <= initialCount) {
               return prev;
             }
 
@@ -70,7 +72,8 @@ export function useVisibleCount({
 
     observer.observe(sentinelRef.current);
     return () => observer.disconnect();
-  }, [chunkSize, hasMoreToShow, hasUserScrolled, initialCount, totalCount]);
+    // visibleCount: observe again after each chunk, in case the sentinel is still in view.
+  }, [chunkSize, hasMoreToShow, hasUserScrolled, initialCount, totalCount, visibleCount]);
 
   return {
     visibleCount,

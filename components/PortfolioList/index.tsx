@@ -23,6 +23,7 @@ import type {
 import { usePortfolioCards } from '@/lib/usePortfolioCards';
 import { useUsdToEur } from '@/lib/useUsdToEur';
 import {
+  formatEur,
   lotValueEur,
   summarizeValue,
 } from '@/lib/valuation';
@@ -84,7 +85,7 @@ export function PortfolioList() {
   const totalCards = entries.reduce((sum, e) => sum + e.quantity, 0);
   const uniqueCards = entries.length;
 
-  const { totalValue, pricedLots, unconvertedLots } = summarizeValue(entries, cards, usdToEur);
+  const { totalValue, pricedCopies, unconvertedLots } = summarizeValue(entries, cards, usdToEur);
 
   const allCardsLoaded = entries.every((entry) => cards.has(entry.cardId));
   // Never record a total that is unsaved, or missing cards or unconverted dollar prices.
@@ -217,13 +218,13 @@ export function PortfolioList() {
         <StatCard label="Total Cards" value={String(totalCards)} />
         <StatCard label="Unique Cards" value={String(uniqueCards)} />
         <StatCard
-          label="Portfolio Value €"
-          value={pricedLots > 0 ? `~${totalValue.toFixed(2)}` : "—"}
+          label="Portfolio Value"
+          value={pricedCopies > 0 ? formatEur(totalValue) : "—"}
           accent
         />
         <StatCard
-          label="Avg. Card Value €"
-          value={pricedLots > 0 ? `~${(totalValue / pricedLots).toFixed(2)}` : "—"}
+          label="Avg. Card Value"
+          value={pricedCopies > 0 ? formatEur(totalValue / pricedCopies) : "—"}
         />
       </div>
 

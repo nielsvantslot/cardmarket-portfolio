@@ -8,7 +8,8 @@ import type {
 } from './types';
 
 const BASE_URL = "https://api.tcgdex.net/v2/en";
-const SEARCH_PAGE_SIZE = 60;
+// Results are brief (no details per card), so whole result lists fit in one request.
+const SEARCH_PAGE_SIZE = 1000;
 const SET_CARDS_PAGE_SIZE = 120;
 const MAX_SET_CARDS = 480;
 const CARD_DETAIL_BATCH_SIZE = 24;
@@ -49,7 +50,8 @@ function isPocketAssetUrl(value?: string): boolean {
 }
 
 function isPocketCardId(id?: string): boolean {
-  return /^(a|b)\d/i.test(id ?? "") && !String(id ?? "").toLowerCase().startsWith("bw");
+  // Sets A1, B2a, ... and the P-A promos.
+  return /^(?:[ab]\d|p-[ab](?:-|$))/i.test(id ?? "");
 }
 
 function isPocketSetName(name?: string): boolean {
@@ -76,7 +78,8 @@ function isPocketFull(card: CardFull): boolean {
   );
 }
 
-async function comboSearch(query: string): Promise<NormalizedCard[]> {
+/** Finds cards without their set, rarity or price; load those per card when it is shown. */
+export async function searchCards(query: string): Promise<NormalizedCard[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
 
@@ -131,11 +134,6 @@ async function comboSearch(query: string): Promise<NormalizedCard[]> {
   }
 
   return ordered;
-}
-
-export async function searchCards(query: string): Promise<NormalizedCard[]> {
-  const cards = await comboSearch(query);
-  return hydrateNormalizedCards(cards);
 }
 
 export async function searchSets(query = ""): Promise<SetBrief[]> {

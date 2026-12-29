@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { requireSessionUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { routeErrorResponse } from '@/lib/routeError';
 import type { SealedProduct } from '@/lib/types';
 
 type SealedPatch = Partial<SealedProduct>;
@@ -48,8 +49,8 @@ export async function PATCH(request: Request, context: RouteContext<"/api/portfo
         addedAt: updated.createdAt.getTime(),
       },
     });
-  } catch {
-    return NextResponse.json({ error: "Unauthorized or not found" }, { status: 401 });
+  } catch (error) {
+    return routeErrorResponse("PATCH /api/portfolio/sealed/[id]", error);
   }
 }
 
@@ -61,7 +62,7 @@ export async function DELETE(_request: Request, context: RouteContext<"/api/port
 
     await prisma.sealedItem.deleteMany({ where: { id, userId: user.id } });
     return NextResponse.json({ removed: true });
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  } catch (error) {
+    return routeErrorResponse("DELETE /api/portfolio/sealed/[id]", error);
   }
 }
