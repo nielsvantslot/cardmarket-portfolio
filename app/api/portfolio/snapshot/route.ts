@@ -3,37 +3,16 @@ import { NextResponse } from 'next/server';
 import { requireSessionUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { routeErrorResponse } from '@/lib/routeError';
+import {
+  isChangeSnapshotDue,
+  isDailySnapshotDue,
+} from '@/lib/snapshotRule';
 
 interface SnapshotBody {
   totalValue?: number;
   totalCards?: number;
   uniqueCards?: number;
   reason?: "daily" | "portfolio-change";
-}
-
-const DAILY_SNAPSHOT_COOLDOWN_MS = 1000 * 60 * 60 * 24;
-const VALUE_EPSILON = 0.0001;
-
-interface Totals {
-  totalValue: number;
-  totalCards: number;
-  uniqueCards: number;
-}
-
-function shouldRecord(
-  reason: "daily" | "portfolio-change",
-  next: Totals,
-  latest: (Totals & { createdAt: Date }) | null,
-): boolean {
-  // History starts with the first card.
-  if (!latest) return next.totalCards > 0;
-
-  // Also catches edits from a visit that never opened the portfolio page.
-  if (latest.totalCards !== next.totalCards || latest.uniqueCards !== next.uniqueCards) return true;
-  if (next.totalCards === 0) return false;
-
-  if (reason === "portfolio-change") return Math.abs(latest.totalValue - next.totalValue) >= VALUE_EPSILON;
-  return Date.now() - latest.createdAt.getTime() >= DAILY_SNAPSHOT_COOLDOWN_MS;
 }
 
 export async function POST(request: Request) {
@@ -61,7 +40,9 @@ export async function POST(request: Request) {
       },
     });
 
-    if (!shouldRecord(reason, { totalValue, totalCards, uniqueCards }, latest)) {
+    const totals = { totalValue, totalCards, uniqueCards };
+    const isDue = reason === "portfolio-change" ? isChangeSnapshotDue(totals, latest) : isDailySnapshotDue(totals, latest);
+    if (!isDue) {
       return NextResponse.json({ skipped: true });
     }
 

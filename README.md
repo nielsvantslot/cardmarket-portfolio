@@ -66,7 +66,7 @@ npm run dev
 - Login allows 5 attempts per email and IP address, and 50 failed attempts per IP address, every 15 minutes. The IP comes from `X-Forwarded-For`, which Vercel sets; on another host, make sure the proxy overwrites it.
 - Registration allows 5 attempts per IP address every hour.
 - Portfolios are private until the owner turns on sharing in the settings.
-- Portfolio history gets a point when the number of cards or a price you set changes, and otherwise at most one per 24 hours. Points are added when the portfolio page is open.
+- Portfolio history gets a point when the number of cards or a price you set changes, and otherwise at most one per day (UTC). A daily job adds the points for days without a visit; it runs on Vercel at some point between 3:00 and 4:00 UTC (see `crons` in `vercel.json`).
 - For production, rotate `AUTH_SECRET` and use a managed Postgres instance.
 
 ## Vercel deployment
@@ -75,6 +75,7 @@ npm run dev
 2. In Vercel project settings, set environment variables:
 	- `DATABASE_URL`
 	- `AUTH_SECRET`
+	- `CRON_SECRET`: a random string of at least 16 characters. Without it the daily history job is refused. Changes apply from the next deployment.
 3. Deploy. `vercel.json` sets the build command to `npm run vercel-build`, which generates the Prisma client, applies pending migrations and builds the app.
 
 Installing dependencies never touches the database. When hosting somewhere other than Vercel, run `npx prisma migrate deploy` as part of each deploy.

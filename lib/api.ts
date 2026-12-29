@@ -336,12 +336,10 @@ export interface LoadedCards {
   notFound: Set<string>;
 }
 
-async function fetchCard(id: string): Promise<CardFull | "not-found" | null> {
+async function fetchCard(id: string, init: RequestInit): Promise<CardFull | "not-found" | null> {
   try {
     // Some ids contain characters that need encoding, such as "exu-%3F".
-    const res = await fetch(`${BASE_URL}/cards/${encodeURIComponent(id)}`, {
-      next: { revalidate: 3600 },
-    });
+    const res = await fetch(`${BASE_URL}/cards/${encodeURIComponent(id)}`, init);
     if (res.status === 404) return "not-found";
     if (!res.ok) return null;
     return (await res.json()) as CardFull;
@@ -350,13 +348,17 @@ async function fetchCard(id: string): Promise<CardFull | "not-found" | null> {
   }
 }
 
-export async function loadCards(ids: string[]): Promise<LoadedCards> {
+/** `request` gives the fetch options for each card; by default they are cached for an hour. */
+export async function loadCards(
+  ids: string[],
+  request: () => RequestInit = () => ({ next: { revalidate: 3600 } }),
+): Promise<LoadedCards> {
   const cards = new Map<string, CardFull>();
   const notFound = new Set<string>();
 
   for (let i = 0; i < ids.length; i += CARD_DETAIL_BATCH_SIZE) {
     const batch = ids.slice(i, i + CARD_DETAIL_BATCH_SIZE);
-    const results = await Promise.all(batch.map(fetchCard));
+    const results = await Promise.all(batch.map((id) => fetchCard(id, request())));
     results.forEach((result, batchIndex) => {
       if (result === "not-found") notFound.add(batch[batchIndex]);
       else if (result) cards.set(batch[batchIndex], result);

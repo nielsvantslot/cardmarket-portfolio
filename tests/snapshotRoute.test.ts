@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { before, beforeEach, test } from 'node:test';
+import { beforeEach, test } from 'node:test';
 
 import { signIn, stubCookies } from './helpers/session';
 
@@ -37,8 +37,8 @@ async function submit(reason: 'daily' | 'portfolio-change', totalValue: number, 
   return { status: response.status, recorded: snapshots.length > count };
 }
 
-before(signIn);
-beforeEach(() => {
+beforeEach(async () => {
+  await signIn();
   snapshots = [];
   databaseDown = false;
 });
@@ -58,10 +58,12 @@ test('cards added in an earlier visit are recorded even within a day', async () 
   assert.equal((await submit('daily', 130, 4)).recorded, true);
 });
 
-test('market prices alone add at most one point a day', async () => {
-  previous(23, 100, 3);
+test('market prices alone add at most one point per calendar day', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 0, 10, 12, 0) });
+  await signIn();
+  previous(11, 100, 3);
   assert.equal((await submit('daily', 101, 3)).recorded, false);
-  previous(25, 100, 3);
+  previous(13, 100, 3);
   assert.equal((await submit('daily', 101, 3)).recorded, true);
 });
 

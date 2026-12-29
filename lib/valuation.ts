@@ -1,8 +1,10 @@
 import type { NormalizedCard, PortfolioEntry } from './types';
 
+type Lot = Pick<PortfolioEntry, "cardId" | "quantity" | "manualPriceOverride">;
+
 /** Euro value of a lot, or null when it has no price or its currency can't be converted. */
 export function lotValueEur(
-  entry: PortfolioEntry,
+  entry: Lot,
   card: NormalizedCard | undefined,
   usdToEur: number | null,
 ): number | null {
@@ -20,7 +22,7 @@ export function formatEur(value: number): string {
 }
 
 export function summarizeValue(
-  entries: PortfolioEntry[],
+  entries: Lot[],
   cards: Map<string, NormalizedCard>,
   usdToEur: number | null,
 ) {
