@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 
 import { requireSessionUser } from '@/lib/auth';
+import { buildGradingKey } from '@/lib/gradingKey';
 import { prisma } from '@/lib/prisma';
+import { routeErrorResponse } from '@/lib/routeError';
 
 interface CardBody {
   cardId?: string;
@@ -18,11 +20,6 @@ function normalizeGradingValue(value: unknown, maxLength: number) {
   const trimmed = value.trim();
   if (!trimmed) return null;
   return trimmed.slice(0, maxLength);
-}
-
-function buildGradingKey(gradingCompany: string | null, gradingGrade: string | null) {
-  if (!gradingCompany || !gradingGrade) return "";
-  return `${gradingCompany.toUpperCase()}:${gradingGrade.toUpperCase()}`;
 }
 
 function normalizeManualPrice(value: unknown) {
@@ -52,24 +49,9 @@ export async function POST(request: Request) {
     }
 
     const gradingKey = buildGradingKey(gradingCompany, gradingGrade);
-    const hasManualPriceOverride = Object.prototype.hasOwnProperty.call(body, "manualPriceOverride");
 
-    const delta = Number.isFinite(body.delta) ? Math.trunc(body.delta as number) : 1;
-
-    const existing = await prisma.portfolioCard.findUnique({
-      where: {
-        userId_cardId_gradingKey: {
-          userId: user.id,
-          cardId,
-          gradingKey,
-        },
-      },
-    });
-
-    const nextQuantity = Math.max(1, (existing?.quantity ?? 0) + delta);
-    const manualPriceOverride = hasManualPriceOverride
-      ? normalizeManualPrice(body.manualPriceOverride)
-      : (existing?.manualPriceOverride ?? null);
+    const added = Number.isFinite(body.delta) ? Math.max(1, Math.trunc(body.delta as number)) : 1;
+    const manualPriceOverride = normalizeManualPrice(body.manualPriceOverride);
 
     const entry = await prisma.portfolioCard.upsert({
       where: {
@@ -80,8 +62,10 @@ export async function POST(request: Request) {
         },
       },
       update: {
-        quantity: nextQuantity,
-        manualPriceOverride,
+        // Incremented by the database so simultaneous adds are all counted.
+        quantity: { increment: added },
+        // A blank price keeps the lot's saved override; clearing it goes through PATCH.
+        manualPriceOverride: manualPriceOverride ?? undefined,
       },
       create: {
         userId: user.id,
@@ -90,7 +74,7 @@ export async function POST(request: Request) {
         gradingCompany,
         gradingGrade,
         manualPriceOverride,
-        quantity: nextQuantity,
+        quantity: added,
       },
       select: {
         cardId: true,
@@ -114,8 +98,8 @@ export async function POST(request: Request) {
         addedAt: entry.createdAt.getTime(),
       },
     });
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  } catch (error) {
+    return routeErrorResponse("POST /api/portfolio/cards", error);
   }
 }
 
@@ -212,8 +196,8 @@ export async function PATCH(request: Request) {
         addedAt: entry.createdAt.getTime(),
       },
     });
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  } catch (error) {
+    return routeErrorResponse("PATCH /api/portfolio/cards", error);
   }
 }
 
@@ -230,7 +214,7 @@ export async function DELETE(request: Request) {
 
     await prisma.portfolioCard.deleteMany({ where: { userId: user.id, cardId, gradingKey } });
     return NextResponse.json({ removed: true });
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  } catch (error) {
+    return routeErrorResponse("DELETE /api/portfolio/cards", error);
   }
 }

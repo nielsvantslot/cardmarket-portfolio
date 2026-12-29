@@ -39,13 +39,14 @@ export function CardItem({
   style,
   animateIn = true,
 }: CardItemProps) {
-  const { addCard, getQuantity, updateQuantity } = usePortfolioContext();
+  const { addCard, entries, hydrated, updateQuantity } = usePortfolioContext();
   const { setCardDetailState } = useAppNavigation();
   const { user } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const searchQty = getQuantity(card.id);
+  // The search controls only edit the raw lot, so graded copies must not be counted.
+  const searchQty = entries.find((entry) => entry.cardId === card.id && entry.gradingKey === "")?.quantity ?? 0;
   const isGraded = Boolean(grading);
   const isClickable = mode === "search" || mode === "portfolio" || mode === "public";
 
@@ -133,7 +134,8 @@ export function CardItem({
           quantity={quantity}
           totalValue={totalValue}
           currency={card.currency}
-          userPresent={Boolean(user)}
+          // Before the portfolio loads, owned cards look unowned and a click could overwrite them.
+          userPresent={Boolean(user) && hydrated}
           searchQty={searchQty}
           onQuantityChange={onQuantityChange}
           onRemove={onRemove}

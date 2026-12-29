@@ -27,6 +27,7 @@ import {
   useAppNavigation,
 } from '@/lib/appNavigationContext';
 import { useAuth } from '@/lib/authContext';
+import { buildGradingKey } from '@/lib/gradingKey';
 import { usePortfolioContext } from '@/lib/portfolioContext';
 import type {
   CardFull,
@@ -52,10 +53,6 @@ function parseManualPrice(value: string): number | null {
   const parsed = Number(trimmed);
   if (!Number.isFinite(parsed) || parsed < 0) return null;
   return Number(parsed.toFixed(2));
-}
-
-function buildGradingKey(gradingCompany: string, gradingGrade: string) {
-  return `${gradingCompany.trim().toUpperCase()}:${gradingGrade.trim().toUpperCase()}`;
 }
 
 export function CardDetailPage({ cardId }: CardDetailPageProps) {
@@ -151,7 +148,7 @@ export function CardDetailPage({ cardId }: CardDetailPageProps) {
 
   const hasInvalidNewManualPrice = manualPriceInput.trim().length > 0 && parseManualPrice(manualPriceInput) == null;
 
-  if (!hydrated) {
+  if (user && !hydrated) {
     return <div style={{ color: "var(--text-3)", fontFamily: "var(--font-mono)" }}>Loading portfolio...</div>;
   }
 
@@ -223,8 +220,9 @@ export function CardDetailPage({ cardId }: CardDetailPageProps) {
                 gradingGrade: grade,
                 manualPriceOverride: parsedManual,
                 quantity: addQty,
-              }).finally(() => {
+              }).then((saved) => {
                 setAddingGraded(false);
+                if (!saved) return;
                 setNavigationContext((current) => ({
                   returnTo: current.returnTo,
                   intent: '',

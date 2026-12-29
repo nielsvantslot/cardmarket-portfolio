@@ -1,0 +1,52 @@
+/* Sits at the top so it can't cover the update banner or the mobile tab bar. */
+.banner {
+  position: fixed;
+  top: calc(4.5rem + env(safe-area-inset-top, 0px));
+  left: 0.75rem;
+  right: 0.75rem;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  border: 1px solid var(--red);
+  border-radius: 12px;
+  background: var(--bg-2);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
+  padding: 0.7rem 0.8rem;
+}
+
+.message {
+  color: var(--text);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.link {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.dismiss {
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-3);
+  color: var(--text-2);
+  padding: 0.3rem 0.55rem;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.dismiss:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (min-width: 901px) {
+  .banner {
+    left: auto;
+    right: 1rem;
+    max-width: 400px;
+  }
+}

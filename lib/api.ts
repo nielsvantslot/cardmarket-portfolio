@@ -34,6 +34,7 @@ async function apiFetch<T>(path: string): Promise<T | null> {
 //   name=pikachu          → cards whose name contains "pikachu"
 //   localId=25            → card number within its set
 //   set.name=Base Set     → all cards from set with that name
+//   set.id=eq:swsh1       → exact match; without "eq:" this also matches swsh10, swsh12.5, ...
 
 function isLocalIdToken(token: string): boolean {
   return /^(?=.*\d)[a-z0-9-]+$/i.test(token);
@@ -177,7 +178,7 @@ export async function getCardsBySetId(setId: string): Promise<NormalizedCard[]> 
   for (let page = 1; page <= pages; page++) {
     pagePromises.push(
       apiFetch<CardBrief[]>(
-        `/cards?set.id=${encodeURIComponent(id)}&pagination:itemsPerPage=${SET_CARDS_PAGE_SIZE}&pagination:page=${page}`
+        `/cards?set.id=eq:${encodeURIComponent(id)}&pagination:itemsPerPage=${SET_CARDS_PAGE_SIZE}&pagination:page=${page}`
       )
     );
   }
@@ -277,7 +278,7 @@ async function getRandomCardBatchFromSet(set: SetBrief, pageSize: number): Promi
   const randomPage = randomIntInclusive(1, maxPage);
 
   const cards = await apiFetch<CardBrief[]>(
-    `/cards?set.id=${encodeURIComponent(set.id)}&pagination:itemsPerPage=${pageSize}&pagination:page=${randomPage}`
+    `/cards?set.id=eq:${encodeURIComponent(set.id)}&pagination:itemsPerPage=${pageSize}&pagination:page=${randomPage}`
   );
 
   if (!cards || !Array.isArray(cards) || cards.length === 0) return [];

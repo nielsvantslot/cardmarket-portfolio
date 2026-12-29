@@ -22,6 +22,11 @@ import type {
   NormalizedCard,
   PortfolioSnapshotPoint,
 } from '@/lib/types';
+import { useUsdToEur } from '@/lib/useUsdToEur';
+import {
+  lotValueEur,
+  summarizeValue,
+} from '@/lib/valuation';
 
 const ONE_DAY_MS = 1000 * 60 * 60 * 24;
 const ONE_HOUR_MS = 1000 * 60 * 60;
@@ -30,11 +35,13 @@ export function PortfolioList() {
   const {
     entries,
     hydrated,
+    settled,
     removeCard,
     updateQuantity,
     submitSnapshot,
     portfolioMutationVersion,
   } = usePortfolioContext();
+  const { usdToEur, loading: rateLoading } = useUsdToEur();
   const [cards, setCards] = useState<Map<string, NormalizedCard>>(new Map());
   const [history, setHistory] = useState<PortfolioSnapshotPoint[]>([]);
   const [loading, setLoading] = useState(false);
@@ -97,18 +104,11 @@ export function PortfolioList() {
   const totalCards = entries.reduce((sum, e) => sum + e.quantity, 0);
   const uniqueCards = entries.length;
 
-  let totalValue = 0;
-  let cardsWithPrice = 0;
-  entries.forEach((e) => {
-    const card = cards.get(e.cardId);
-    const effectiveUnitPrice = e.manualPriceOverride ?? card?.price ?? null;
-    if (effectiveUnitPrice != null) {
-      totalValue += effectiveUnitPrice * e.quantity;
-      cardsWithPrice++;
-    }
-  });
+  const { totalValue, pricedLots, unconvertedLots } = summarizeValue(entries, cards, usdToEur);
 
   const allCardsLoaded = entries.length === 0 || entries.every((entry) => cards.has(entry.cardId));
+  // Never record a total that is unsaved, or missing cards or unconverted dollar prices.
+  const totalIsComplete = settled && allCardsLoaded && unconvertedLots === 0;
 
   const visibleRows = useMemo(() => {
     const trimmedQuery = query.trim().toLowerCase();
@@ -132,15 +132,15 @@ export function PortfolioList() {
 
     return filtered
       .sort((left, right) => {
-        const rightWorth = ((right.entry.manualPriceOverride ?? right.card.price) ?? 0) * right.entry.quantity;
-        const leftWorth = ((left.entry.manualPriceOverride ?? left.card.price) ?? 0) * left.entry.quantity;
+        const rightWorth = lotValueEur(right.entry, right.card, usdToEur) ?? 0;
+        const leftWorth = lotValueEur(left.entry, left.card, usdToEur) ?? 0;
         if (rightWorth !== leftWorth) return rightWorth - leftWorth;
         return left.card.name.localeCompare(right.card.name);
       });
-  }, [lotRows, query]);
+  }, [lotRows, query, usdToEur]);
 
   useEffect(() => {
-    if (!hydrated || entries.length === 0 || portfolioMutationVersion === 0 || !allCardsLoaded) return;
+    if (!hydrated || entries.length === 0 || portfolioMutationVersion === 0 || !totalIsComplete) return;
 
     void submitSnapshot({
       totalValue,
@@ -149,7 +149,7 @@ export function PortfolioList() {
       reason: "portfolio-change",
     });
   }, [
-    allCardsLoaded,
+    totalIsComplete,
     entries.length,
     hydrated,
     portfolioMutationVersion,
@@ -160,7 +160,7 @@ export function PortfolioList() {
   ]);
 
   useEffect(() => {
-    if (!hydrated || entries.length === 0 || !allCardsLoaded) return;
+    if (!hydrated || entries.length === 0 || !totalIsComplete) return;
 
     void submitSnapshot({
       totalValue,
@@ -168,7 +168,7 @@ export function PortfolioList() {
       uniqueCards,
       reason: "daily",
     });
-  }, [allCardsLoaded, dayBucket, entries.length, hydrated, submitSnapshot, totalCards, totalValue, uniqueCards]);
+  }, [totalIsComplete, dayBucket, entries.length, hydrated, submitSnapshot, totalCards, totalValue, uniqueCards]);
 
   if (!hydrated) {
     return (
@@ -260,14 +260,20 @@ export function PortfolioList() {
         <StatCard label="Unique Cards" value={String(uniqueCards)} />
         <StatCard
           label="Portfolio Value €"
-          value={cardsWithPrice > 0 ? `~${totalValue.toFixed(2)}` : "—"}
+          value={pricedLots > 0 ? `~${totalValue.toFixed(2)}` : "—"}
           accent
         />
         <StatCard
           label="Avg. Card Value €"
-          value={cardsWithPrice > 0 ? `~${(totalValue / cardsWithPrice).toFixed(2)}` : "—"}
+          value={pricedLots > 0 ? `~${(totalValue / pricedLots).toFixed(2)}` : "—"}
         />
       </div>
+
+      {!rateLoading && unconvertedLots > 0 && (
+        <div style={{ color: "var(--text-3)", fontFamily: "var(--font-mono)", fontSize: "0.75rem" }}>
+          {unconvertedLots} dollar-priced {unconvertedLots === 1 ? "position is" : "positions are"} not in the total: exchange rate unavailable.
+        </div>
+      )}
 
       {/* Loading overlay */}
       {loading && (

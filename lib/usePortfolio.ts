@@ -3,10 +3,16 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useState,
 } from 'react';
 
 import { useAuth } from './authContext';
+import { createCardMutations } from './cardMutations';
+import {
+  type PortfolioError,
+  toPortfolioError,
+} from './portfolioError';
 import {
   portfolioService,
   type PortfolioService,
@@ -22,125 +28,42 @@ export function usePortfolio(service: PortfolioService = portfolioService) {
   const [sealedItems, setSealedItems] = useState<SealedProduct[]>([]);
   const [portfolioMutationVersion, setPortfolioMutationVersion] = useState(0);
   const [hydrated, setHydrated] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const [error, setError] = useState<PortfolioError | null>(null);
 
-  const loadPortfolio = useCallback(async () => {
-    const data = await service.getPortfolio();
-    setEntries(data.entries ?? []);
-    setSealedItems(data.sealedItems ?? []);
-  }, [service]);
+  const cardMutations = useMemo(() => createCardMutations({
+    service,
+    setEntries,
+    reload: async () => {
+      const data = await service.getPortfolio();
+      return () => {
+        setEntries(data.entries ?? []);
+        setSealedItems(data.sealedItems ?? []);
+        setError((prev) => (prev === "load" ? null : prev));
+      };
+    },
+    onSaved: () => setPortfolioMutationVersion((prev) => prev + 1),
+    onSettledChange: setSettled,
+    onError: (failed, cause) => setError(failed && toPortfolioError(failed, cause)),
+  }), [service]);
+  const { refresh, addCard, addGradedCard, removeCard, updateQuantity, updateManualPriceOverride } = cardMutations;
 
   // Load portfolio data once the user is confirmed, reset when logged out
   useEffect(() => {
     if (user) {
-      void loadPortfolio().finally(() => setHydrated(true));
+      setError(null);
+      void refresh().finally(() => setHydrated(true));
     } else {
       setEntries([]);
       setSealedItems([]);
       setHydrated(false);
     }
-  }, [user, loadPortfolio]);
+  }, [user, refresh]);
 
-  const addCard = useCallback(async (cardId: string) => {
-    await service.addCard(cardId);
-
-    setEntries((prev) => {
-      const existing = prev.find((entry) => entry.cardId === cardId && entry.gradingKey === "");
-      if (!existing) {
-        return [
-          ...prev,
-          {
-            cardId,
-            quantity: 1,
-            gradingKey: "",
-            gradingCompany: null,
-            gradingGrade: null,
-            manualPriceOverride: null,
-            addedAt: Date.now(),
-          },
-        ];
-      }
-      return prev.map((entry) =>
-        (entry.cardId === cardId && entry.gradingKey === "")
-          ? { ...entry, quantity: entry.quantity + 1 }
-          : entry
-      );
-    });
-    setPortfolioMutationVersion((prev) => prev + 1);
-  }, [service]);
-
-  const addGradedCard = useCallback(async (input: {
-    cardId: string;
-    gradingCompany: string;
-    gradingGrade: string;
-    manualPriceOverride?: number | null;
-    quantity?: number;
-  }) => {
-    const response = await service.addGradedCard(input);
-    const entry = response.entry;
-
-    setEntries((prev) => {
-      const existing = prev.find((current) =>
-        current.cardId === entry.cardId && current.gradingKey === entry.gradingKey
-      );
-
-      if (!existing) {
-        return [...prev, entry];
-      }
-
-      return prev.map((current) => {
-        if (current.cardId !== entry.cardId || current.gradingKey !== entry.gradingKey) return current;
-        return entry;
-      });
-    });
-    setPortfolioMutationVersion((prev) => prev + 1);
-  }, [service]);
-
-  const removeCard = useCallback(async (cardId: string, gradingKey: string) => {
-    await service.removeCard(cardId, gradingKey);
-
-    setEntries((prev) => prev.filter((entry) => !(entry.cardId === cardId && entry.gradingKey === gradingKey)));
-    setPortfolioMutationVersion((prev) => prev + 1);
-  }, [service]);
-
-  const updateQuantity = useCallback(async (cardId: string, gradingKey: string, quantity: number) => {
-    await service.updateCardQuantity(cardId, gradingKey, quantity);
-
-    setEntries((prev) => {
-      if (quantity <= 0) {
-        return prev.filter((entry) => !(entry.cardId === cardId && entry.gradingKey === gradingKey));
-      }
-
-      return prev.map((entry) =>
-        (entry.cardId === cardId && entry.gradingKey === gradingKey)
-          ? { ...entry, quantity }
-          : entry
-      );
-    });
-    setPortfolioMutationVersion((prev) => prev + 1);
-  }, [service]);
-
-  const updateManualPriceOverride = useCallback(async (cardId: string, gradingKey: string, manualPriceOverride: number | null) => {
-    await service.updateManualPriceOverride(cardId, gradingKey, manualPriceOverride);
-
-    setEntries((prev) => prev.map((entry) => {
-      if (entry.cardId !== cardId || entry.gradingKey !== gradingKey) return entry;
-      return {
-        ...entry,
-        manualPriceOverride,
-      };
-    }));
-    setPortfolioMutationVersion((prev) => prev + 1);
-  }, [service]);
+  const dismissError = useCallback(() => setError(null), []);
 
   const hasCard = useCallback(
     (cardId: string) => entries.some((entry) => entry.cardId === cardId),
-    [entries]
-  );
-
-  const getQuantity = useCallback(
-    (cardId: string) => entries
-      .filter((entry) => entry.cardId === cardId)
-      .reduce((sum, entry) => sum + entry.quantity, 0),
     [entries]
   );
 
@@ -175,13 +98,15 @@ export function usePortfolio(service: PortfolioService = portfolioService) {
     entries,
     sealedItems,
     hydrated,
+    settled,
+    error,
+    dismissError,
     addCard,
     addGradedCard,
     removeCard,
     updateQuantity,
     updateManualPriceOverride,
     hasCard,
-    getQuantity,
     portfolioMutationVersion,
     addSealedItem,
     removeSealedItem,

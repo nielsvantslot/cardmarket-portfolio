@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 
 import { Header } from '@/components/Header';
 import { AppUpdateBanner } from '@/components/ui/AppUpdateBanner';
+import { PortfolioErrorBanner } from '@/components/ui/PortfolioErrorBanner';
 import { AppNavigationProvider } from '@/lib/appNavigationContext';
 import { getSessionUser } from '@/lib/auth';
 import { AuthProvider } from '@/lib/authContext';
@@ -31,6 +32,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <main className="app-main">
                   {children}
                 </main>
+                <PortfolioErrorBanner />
                 <AppUpdateBanner />
                 <footer style={{
                   textAlign: "center",

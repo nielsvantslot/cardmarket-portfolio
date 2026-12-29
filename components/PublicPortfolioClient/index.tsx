@@ -19,6 +19,11 @@ import type {
   NormalizedCard,
   PortfolioEntry,
 } from '@/lib/types';
+import { useUsdToEur } from '@/lib/useUsdToEur';
+import {
+  lotValueEur,
+  summarizeValue,
+} from '@/lib/valuation';
 
 interface PublicPortfolioClientProps {
   ownerName: string;
@@ -26,6 +31,7 @@ interface PublicPortfolioClientProps {
 }
 
 export function PublicPortfolioClient({ ownerName, entries }: PublicPortfolioClientProps) {
+  const { usdToEur, loading: rateLoading } = useUsdToEur();
   const [cardsMap, setCardsMap] = useState<Map<string, NormalizedCard>>(new Map());
   const [query, setQuery] = useState("");
 
@@ -44,12 +50,7 @@ export function PublicPortfolioClient({ ownerName, entries }: PublicPortfolioCli
 
   const totalCards = entries.reduce((sum, entry) => sum + entry.quantity, 0);
   const uniqueCardCount = useMemo(() => new Set(entries.map((entry) => entry.cardId)).size, [entries]);
-  const totalValue = entries.reduce((sum, entry) => {
-    const card = cardsMap.get(entry.cardId);
-    const unitPrice = entry.manualPriceOverride ?? card?.price ?? null;
-    if (unitPrice == null) return sum;
-    return sum + unitPrice * entry.quantity;
-  }, 0);
+  const { totalValue, unconvertedLots } = summarizeValue(entries, cardsMap, usdToEur);
 
   const visibleRows = useMemo(() => {
     const trimmedQuery = query.trim().toLowerCase();
@@ -79,12 +80,12 @@ export function PublicPortfolioClient({ ownerName, entries }: PublicPortfolioCli
         return haystack.includes(trimmedQuery);
       })
       .sort((left, right) => {
-        const rightWorth = ((right.entry.manualPriceOverride ?? right.card.price) ?? 0) * right.entry.quantity;
-        const leftWorth = ((left.entry.manualPriceOverride ?? left.card.price) ?? 0) * left.entry.quantity;
+        const rightWorth = lotValueEur(right.entry, right.card, usdToEur) ?? 0;
+        const leftWorth = lotValueEur(left.entry, left.card, usdToEur) ?? 0;
         if (rightWorth !== leftWorth) return rightWorth - leftWorth;
         return left.card.name.localeCompare(right.card.name);
       });
-  }, [cardsMap, entries, query]);
+  }, [cardsMap, entries, query, usdToEur]);
 
   return (
     <div className="portfolio-shell" style={{ gap: "1rem" }}>
@@ -106,8 +107,14 @@ export function PublicPortfolioClient({ ownerName, entries }: PublicPortfolioCli
       <div className="portfolio-stats-grid">
         <StatCard label="Total Cards" value={String(totalCards)} />
         <StatCard label="Unique Cards" value={String(uniqueCardCount)} />
-        <StatCard label="Portfolio Value" value={totalValue > 0 ? `~${totalValue.toFixed(2)}` : "—"} accent />
+        <StatCard label="Portfolio Value €" value={totalValue > 0 ? `~${totalValue.toFixed(2)}` : "—"} accent />
       </div>
+
+      {!rateLoading && unconvertedLots > 0 && (
+        <div style={{ color: "var(--text-3)", fontFamily: "var(--font-mono)", fontSize: "0.75rem" }}>
+          {unconvertedLots} dollar-priced {unconvertedLots === 1 ? "position is" : "positions are"} not in the total: exchange rate unavailable.
+        </div>
+      )}
 
       <SearchField
         value={query}
